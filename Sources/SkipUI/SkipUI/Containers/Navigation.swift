@@ -1,5 +1,4 @@
 // Copyright 2023–2026 Skip
-// SPDX-License-Identifier: MPL-2.0
 #if !SKIP_BRIDGE
 import Foundation
 #if SKIP
@@ -62,6 +61,7 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -143,22 +143,19 @@ public struct NavigationStack : View, Renderable {
 
     #if SKIP
     @Composable public override func Render(context: ComposeContext) {
-        // Save each non-null state holder as a whole. After process death the
-        // in-memory saver cannot resolve its old key; a nil restore then runs
-        // the initializer instead of wrapping nil inside a non-null state.
-        // In-process restoration still retains the existing holder.
-        let destinations = rememberSaveable(saver: context.stateSaver as! Saver<MutableState<Preference<NavigationDestinations>>, Any>) { mutableStateOf(Preference<NavigationDestinations>(key: NavigationDestinationsPreferenceKey.self))
+        // Have to use rememberSaveable for e.g. a nav stack in each tab
+        let destinations = rememberSaveableState(stateSaver: context.stateSaver) { Preference<NavigationDestinations>(key: NavigationDestinationsPreferenceKey.self)
         }
         // Make this collector non-erasable so that destinations defined at e.g. the root nav stack layer don't disappear when you push
         let destinationsCollector = PreferenceCollector<NavigationDestinations>(key: NavigationDestinationsPreferenceKey.self, state: destinations, isErasable: false)
-        let destinationLayoutHints = rememberSaveable(saver: context.stateSaver as! Saver<MutableState<Preference<NavigationDestinationLayoutHintsMap>>, Any>) { mutableStateOf(Preference<NavigationDestinationLayoutHintsMap>(key: NavigationDestinationLayoutHintsPreferenceKey.self))
+        let destinationLayoutHints = rememberSaveableState(stateSaver: context.stateSaver) { Preference<NavigationDestinationLayoutHintsMap>(key: NavigationDestinationLayoutHintsPreferenceKey.self)
         }
         let destinationLayoutHintsCollector = PreferenceCollector<NavigationDestinationLayoutHintsMap>(key: NavigationDestinationLayoutHintsPreferenceKey.self, state: destinationLayoutHints, isErasable: false)
         let reducedDestinations = destinations.value.reduced
         let reducedDestinationLayoutHints = destinationLayoutHints.value.reduced
         let mergedDestinations = mergeNavigationDestinationsWithLayoutHints(reducedDestinations, layoutHints: reducedDestinationLayoutHints)
         let navBackStack = rememberNavBackStack(SkipNavigationStackRootKey.root)
-        let navigator = rememberSaveable(saver: context.stateSaver as! Saver<MutableState<Navigator>, Any>) { mutableStateOf(Navigator(navBackStack: navBackStack, destinations: mergedDestinations, destinationKeyTransformer: destinationKeyTransformer)) }
+        let navigator = rememberSaveableState(stateSaver: context.stateSaver) { Navigator(navBackStack: navBackStack, destinations: mergedDestinations, destinationKeyTransformer: destinationKeyTransformer) }
         navigator.value.didCompose(navBackStack: navBackStack, destinations: mergedDestinations, path: path, navigationPath: navigationPath, keyboardController: LocalSoftwareKeyboardController.current)
 
         // SKIP INSERT: val providedNavigator = LocalNavigator provides navigator.value
@@ -178,11 +175,11 @@ public struct NavigationStack : View, Renderable {
                             }
                             // These preferences are per-entry, but if we put them in RenderEntry then their initial values don't show
                             // during the navigation animation. We have to collect them here
-                            let title = rememberSaveable(saver: state.stateSaver as! Saver<MutableState<Preference<Text>>, Any>) { mutableStateOf(Preference<Text>(key: NavigationTitlePreferenceKey.self)) }
+                            let title = rememberSaveableState(stateSaver: state.stateSaver) { Preference<Text>(key: NavigationTitlePreferenceKey.self) }
                             let titleCollector = PreferenceCollector<Text>(key: NavigationTitlePreferenceKey.self, state: title)
-                            let toolbarPreferences = rememberSaveable(saver: state.stateSaver as! Saver<MutableState<Preference<ToolbarPreferences>>, Any>) { mutableStateOf(Preference<ToolbarPreferences>(key: ToolbarPreferenceKey.self)) }
+                            let toolbarPreferences = rememberSaveableState(stateSaver: state.stateSaver) { Preference<ToolbarPreferences>(key: ToolbarPreferenceKey.self) }
                             let toolbarPreferencesCollector = PreferenceCollector<ToolbarPreferences>(key: ToolbarPreferenceKey.self, state: toolbarPreferences)
-                            let toolbarContentPreferences = rememberSaveable(saver: state.stateSaver as! Saver<MutableState<Preference<ToolbarContentPreferences>>, Any>) { mutableStateOf(Preference<ToolbarContentPreferences>(key: ToolbarContentPreferenceKey.self)) }
+                            let toolbarContentPreferences = rememberSaveableState(stateSaver: state.stateSaver) { Preference<ToolbarContentPreferences>(key: ToolbarContentPreferenceKey.self) }
                             let toolbarContentPreferencesCollector = PreferenceCollector<ToolbarContentPreferences>(key: ToolbarContentPreferenceKey.self, state: toolbarContentPreferences)
                             let arguments = NavigationEntryArguments(isRoot: true, state: state, safeArea: safeArea, ignoresSafeAreaEdges: ignoresSafeAreaEdges, title: title.value.reduced, toolbarPreferences: toolbarPreferences.value.reduced)
                             PreferenceValues.shared.collectPreferences([titleCollector, toolbarPreferencesCollector, toolbarContentPreferencesCollector, destinationsCollector, destinationLayoutHintsCollector]) {
@@ -197,14 +194,17 @@ public struct NavigationStack : View, Renderable {
                             }
                             // These preferences are per-entry, but if we put them in RenderEntry then their initial values don't show
                             // during the navigation animation. We have to collect them here
-                            let title = rememberSaveable(saver: state.stateSaver as! Saver<MutableState<Preference<Text>>, Any>) { mutableStateOf(Preference<Text>(key: NavigationTitlePreferenceKey.self)) }
+                            let title = rememberSaveableState(stateSaver: state.stateSaver) { Preference<Text>(key: NavigationTitlePreferenceKey.self) }
                             let titleCollector = PreferenceCollector<Text>(key: NavigationTitlePreferenceKey.self, state: title)
-                            let toolbarPreferences = rememberSaveable(saver: state.stateSaver as! Saver<MutableState<Preference<ToolbarPreferences>>, Any>) { mutableStateOf(Preference<ToolbarPreferences>(key: ToolbarPreferenceKey.self)) }
+                            let toolbarPreferences = rememberSaveableState(stateSaver: state.stateSaver) { Preference<ToolbarPreferences>(key: ToolbarPreferenceKey.self) }
                             let toolbarPreferencesCollector = PreferenceCollector<ToolbarPreferences>(key: ToolbarPreferenceKey.self, state: toolbarPreferences)
-                            let toolbarContentPreferences = rememberSaveable(saver: state.stateSaver as! Saver<MutableState<Preference<ToolbarContentPreferences>>, Any>) { mutableStateOf(Preference<ToolbarContentPreferences>(key: ToolbarContentPreferenceKey.self)) }
+                            let toolbarContentPreferences = rememberSaveableState(stateSaver: state.stateSaver) { Preference<ToolbarContentPreferences>(key: ToolbarContentPreferenceKey.self) }
                             let toolbarContentPreferencesCollector = PreferenceCollector<ToolbarContentPreferences>(key: ToolbarContentPreferenceKey.self, state: toolbarContentPreferences)
+                            // Derived so that only views reading `isPresented` recompose when this entry is popped
+                            let isPresented = remember(state.id) { derivedStateOf { navigator.value.isViewPresented(id: state.id) } }
                             EnvironmentValues.shared.setValues {
                                 $0.setdismiss(DismissAction(action: { navigator.value.navigateBack() }))
+                                $0.set_isPresented(isPresented)
                                 return ComposeResult.ok
                             } in: {
                                 let arguments = NavigationEntryArguments(isRoot: false, state: state, safeArea: safeArea, ignoresSafeAreaEdges: ignoresSafeAreaEdges, title: title.value.reduced, toolbarPreferences: toolbarPreferences.value.reduced)
@@ -291,10 +291,10 @@ public struct NavigationStack : View, Renderable {
         let searchFieldOffsetPx = rememberSaveable(stateSaver: context.stateSaver as! Saver<Float, Any>) { mutableStateOf(Float(0.0)) }
         let searchFieldScrollConnection = remember { SearchFieldScrollConnection(heightPx: searchFieldHeightPx, offsetPx: searchFieldOffsetPx) }
 
-        let searchableStatePreference = rememberSaveable(saver: context.stateSaver as! Saver<MutableState<Preference<SearchableState?>>, Any>) { mutableStateOf(Preference<SearchableState?>(key: SearchableStatePreferenceKey.self)) }
+        let searchableStatePreference = rememberSaveableState(stateSaver: context.stateSaver) { Preference<SearchableState?>(key: SearchableStatePreferenceKey.self) }
         let searchableStateCollector = PreferenceCollector<SearchableState?>(key: SearchableStatePreferenceKey.self, state: searchableStatePreference)
 
-        let scrollToTop = rememberSaveable(saver: context.stateSaver as! Saver<MutableState<Preference<ScrollToTopAction>>, Any>) { mutableStateOf(Preference<ScrollToTopAction>(key: ScrollToTopPreferenceKey.self)) }
+        let scrollToTop = rememberSaveableState(stateSaver: context.stateSaver) { Preference<ScrollToTopAction>(key: ScrollToTopPreferenceKey.self) }
         let scrollToTopCollector = PreferenceCollector<ScrollToTopAction>(key: ScrollToTopPreferenceKey.self, state: scrollToTop)
 
         let initialScrollBehavior = isInlineTitleDisplayMode ? TopAppBarDefaults.pinnedScrollBehavior() : TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -921,6 +921,10 @@ private func mergeNavigationDestinationsWithLayoutHints(_ destinations: Navigati
     private var navigationPath: Binding<NavigationPath>?
 
     private var backStackState: [String: BackStackState] = [:]
+    // Shared by all entries. Navigation3 can keep an entry's saved state after we prune its BackStackState, then
+    // restore it when the same value is pushed again. A per-entry saver would be new and empty at that point, so
+    // every rememberSaveable in the entry would restore null. Keys are unique and values are held weakly by key.
+    private let stateSaver = ComposeStateSaver()
     final class BackStackState {
         let id: String
         let route: String
@@ -1050,7 +1054,7 @@ private func mergeNavigationDestinationsWithLayoutHints(_ destinations: Navigati
         guard navBackStack.size >= 1, navBackStack.firstOrNull() is SkipNavigationStackRootKey else {
             return nil
         }
-        let rootState = BackStackState(id: rootId, route: Self.rootRoute)
+        let rootState = BackStackState(id: rootId, route: Self.rootRoute, stateSaver: stateSaver)
         backStackState[rootId] = rootState
         return rootState
     }
@@ -1244,7 +1248,7 @@ private func mergeNavigationDestinationsWithLayoutHints(_ destinations: Navigati
         let entryId = stableEntryId(forKey: pushKey)
         var state = backStackState[entryId]
         if state == nil {
-            state = BackStackState(id: entryId, route: route, destination: destination, targetValue: targetValue, layoutHints: layoutHints)
+            state = BackStackState(id: entryId, route: route, destination: destination, targetValue: targetValue, layoutHints: layoutHints, stateSaver: stateSaver)
             backStackState[entryId] = state
         }
         if let binding {

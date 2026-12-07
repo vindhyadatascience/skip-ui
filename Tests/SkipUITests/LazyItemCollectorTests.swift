@@ -1,5 +1,4 @@
 // Copyright 2026 Skip
-// SPDX-License-Identifier: MPL-2.0
 import XCTest
 import SwiftUI
 
@@ -15,7 +14,7 @@ final class LazyItemCollectorTests: XCTestCase {
 
         // Act
         for section in 0..<500 {
-            _ = fixture.collector.sectionHeader(listOf(), section)
+            _ = fixture.collector.sectionHeader(listOf(), section, nil)
             fixture.collector.indexedItems(
                 0..<3,
                 { index in section * 10 + (index as! Int) },
@@ -43,10 +42,10 @@ final class LazyItemCollectorTests: XCTestCase {
         fixture.initialize()
 
         // Act
-        _ = fixture.collector.sectionHeader(listOf(), "first")
+        _ = fixture.collector.sectionHeader(listOf(), "first", nil)
         fixture.collector.indexedItems(0..<3, nil, nil, nil, 0, { _, _ in EmptyView() })
         _ = fixture.collector.sectionFooter(listOf(), "first")
-        _ = fixture.collector.sectionHeader(listOf(), "second")
+        _ = fixture.collector.sectionHeader(listOf(), "second", nil)
         fixture.collector.indexedItems(0..<1, nil, nil, nil, 0, { _, _ in EmptyView() })
         _ = fixture.collector.sectionFooter(listOf(), "second")
 
@@ -67,7 +66,7 @@ final class LazyItemCollectorTests: XCTestCase {
         // Arrange
         let fixture = CollectorFixture()
         fixture.initialize()
-        _ = fixture.collector.sectionHeader(listOf(), "section")
+        _ = fixture.collector.sectionHeader(listOf(), "section", nil)
         fixture.collector.indexedItems(0..<5, nil, nil, nil, 0, { _, _ in EmptyView() })
         _ = fixture.collector.sectionFooter(listOf(), "section")
 
@@ -95,7 +94,7 @@ final class LazyItemCollectorTests: XCTestCase {
         // Arrange
         let fixture = CollectorFixture()
         fixture.initialize()
-        _ = fixture.collector.sectionHeader(listOf(), "section")
+        _ = fixture.collector.sectionHeader(listOf(), "section", nil)
         fixture.collector.indexedItems(0..<3, nil, nil, nil, 0, { _, _ in EmptyView() })
         _ = fixture.collector.sectionFooter(listOf(), "section")
         fixture.collector.recordEmptyItem(3, isEmpty: true)
@@ -117,14 +116,14 @@ final class LazyItemCollectorTests: XCTestCase {
         // Arrange
         let fixture = CollectorFixture()
         fixture.initialize()
-        _ = fixture.collector.sectionHeader(listOf(), "section")
+        _ = fixture.collector.sectionHeader(listOf(), "section", nil)
         fixture.collector.indexedItems(0..<3, nil, nil, nil, 0, { _, _ in EmptyView() })
         _ = fixture.collector.sectionFooter(listOf(), "section")
         XCTAssertTrue(fixture.collector.isLastInSection(5))
 
         // Act
         fixture.initialize()
-        _ = fixture.collector.sectionHeader(listOf(), "section")
+        _ = fixture.collector.sectionHeader(listOf(), "section", nil)
         fixture.collector.indexedItems(0..<1, nil, nil, nil, 0, { _, _ in EmptyView() })
         _ = fixture.collector.sectionFooter(listOf(), "section")
 
@@ -194,7 +193,7 @@ final class LazyItemCollectorTests: XCTestCase {
         var movedTo: Int? = nil
 
         // Act
-        _ = fixture.collector.sectionHeader(listOf(), "first")
+        _ = fixture.collector.sectionHeader(listOf(), "first", nil)
         fixture.collector.indexedItems(
             10..<13,
             { $0 as? Int },
@@ -282,7 +281,7 @@ private extension LazyItemCollectorTests {
                 indexedItems: { _, _, offset, _, _, _, _ in self.offsets.append(offset) },
                 objectItems: { _, _, offset, _, _, _, _ in self.offsets.append(offset) },
                 objectBindingItems: { _, _, offset, _, _, _, _, _ in self.offsets.append(offset) },
-                sectionHeader: { _, _ in 2 },
+                sectionHeader: { _, _, _ in 2 },
                 sectionFooter: { _, _, _ in 2 }
             )
         }

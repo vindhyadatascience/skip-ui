@@ -1,5 +1,4 @@
 // Copyright 2023–2026 Skip
-// SPDX-License-Identifier: MPL-2.0
 #if !SKIP_BRIDGE
 import Foundation
 #if SKIP
@@ -57,6 +56,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -1582,25 +1582,24 @@ extension View {
         #endif
     }
 
+    /// Starts native work and cancels it when its identity changes or the view is removed.
+    /// The bridged action installs `onCancel` synchronously before returning.
     // SKIP @bridge
     public func task(id value: Any, bridgedAction: @escaping (CompletionHandler) -> Void) -> any View {
         #if SKIP
         return ModifiedContent(content: self, modifier: SideEffectModifier { _ in
             let actionState = rememberUpdatedState(bridgedAction)
             DisposableEffect(value) {
-                let task = Task {
-                    kotlinx.coroutines.suspendCancellableCoroutine { continuation in
-                        let completionHandler = CompletionHandler({
-                            do { continuation.resume(Unit, nil) } catch {}
-                        })
-                        continuation.invokeOnCancellation { _ in
-                            completionHandler.onCancel?()
-                        }
-                        actionState.value(completionHandler)
-                    }
-                }
+                // The bridge starts its own Swift Task. A second, suspended Skip Task
+                // would not forward cooperative cancellation to a Kotlin continuation.
+                // Effect setup and disposal are serialized, so the callback is installed
+                // before disposal can request cancellation, even for immediate removal.
+                let completionHandler = CompletionHandler({})
+                actionState.value(completionHandler)
                 onDispose {
-                    task.cancel()
+                    let onCancel = completionHandler.onCancel
+                    completionHandler.onCancel = nil
+                    onCancel?()
                 }
             }
             return ComposeResult.ok
@@ -1768,7 +1767,7 @@ final class DisabledModifier: EnvironmentModifier {
         self.disabled = disabled
         super.init()
         self.action = {
-            $0.setisEnabled(!disabled)
+            $0.setisEnabled($0.isEnabled && !disabled)
             return ComposeResult.ok
         }
     }
@@ -1819,9 +1818,11 @@ final class PaddingModifier: RenderModifier {
             let stripped = renderable.strip()
             if (stripped is LazyVGrid || stripped is LazyHGrid || stripped is LazyVStack || stripped is LazyHStack)
                 && renderable.forEachModifier(perform: { $0.role == .spacing ? true : nil }) == nil {
-                // Certain views apply their padding themselves
+                // Certain views apply their padding themselves, adding to any content padding they already receive, such as
+                // from safeAreaInset
+                let padding = EnvironmentValues.shared._contentPadding
                 EnvironmentValues.shared.setValues {
-                    $0.set_contentPadding(animatedInsets)
+                    $0.set_contentPadding(EdgeInsets(top: padding.top + animatedInsets.top, leading: padding.leading + animatedInsets.leading, bottom: padding.bottom + animatedInsets.bottom, trailing: padding.trailing + animatedInsets.trailing))
                     return ComposeResult.ok
                 } in: {
                     renderable.Render(context: context)
@@ -1867,23 +1868,9 @@ final class TagModifier: RenderModifier {
 
     @Composable override func Render(content: Renderable, context: ComposeContext) -> Void {
         var context = context
-        if role == .id, let value, PreferenceValues.shared.collector(key: ScrollToIDPreferenceKey.self) != nil {
-            let requester = remember(value) { BringIntoViewRequester() }
-            let scope = rememberCoroutineScope()
-            let placed = remember(value) { mutableStateOf(false) }
-            context.modifier = context.modifier.bringIntoViewRequester(requester).onGloballyPositioned { coordinates in
-                placed.value = coordinates.isAttached
-            }
-            if placed.value {
-                // Plain scroll containers have no lazy item collector. Register the actual
-                // placed node; BringIntoViewRequester's default rectangle is its own bounds.
-                let action = ScrollToIDAction(key: requester) { id in
-                    guard scrollIdentityEquals(id, value) else { return false }
-                    scope.launch { requester.bringIntoView() }
-                    return true
-                }
-                PreferenceValues.shared.contribute(context: context, key: ScrollToIDPreferenceKey.self, value: action)
-            }
+        // A view with an ID is a target of the enclosing ScrollView's programmatic scrolling
+        if role == .id, let value, let registerScrollTarget = EnvironmentValues.shared._registerScrollTarget {
+            context.modifier = context.modifier.onPlaced { registerScrollTarget(value, $0) }
         }
         if hasIdentity {
             androidx.compose.runtime.key(identityValue, identityGeneration) {
