@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
@@ -198,6 +199,10 @@ protocol ScrollDriver {
     /// Scroll to `position`, returning false when its view isn't laid out.
     // SKIP DECLARE: suspend fun scrollTo(position: ScrollPosition, animated: Boolean): Boolean
     func scrollTo(_ position: ScrollPosition, animated: Bool) -> Bool
+
+    /// Whether the view with `id` is currently one of this container's scroll targets. Reads snapshot state, so a request
+    /// for a view that isn't laid out yet can wait for it with `snapshotFlow`.
+    func holds(id: AnyHashable) -> Bool
 }
 
 extension EnvironmentValues {
@@ -238,12 +243,19 @@ private func alignedOffset(start: Float, length: Float, viewport: Float, current
 /// Containers read `position` before clearing the scroll container values for their content.
 @Composable func ScrollDriverEffects(_ driver: ScrollDriver, position: Binding<ScrollPosition>?, context: ComposeContext) {
     let coroutineScope = rememberCoroutineScope()
-    PreferenceValues.shared.contribute(context: context, key: ScrollToIDPreferenceKey.self, value: ScrollToIDAction(key: driver) { id, anchor in
+    // A scroll action restored with saved preference state outlives the composition that made it, and must not claim views
+    let isComposed = remember(driver) { mutableStateOf(true) }
+    DisposableEffect(driver) {
+        onDispose { isComposed.value = false }
+    }
+    PreferenceValues.shared.contribute(context: context, key: ScrollToIDPreferenceKey.self, value: ScrollToIDAction(key: driver, action: { id, anchor in
         let isAnimated = Animation.isInWithAnimation
         coroutineScope.launch {
             driver.scrollToLaidOut(ScrollPosition(id: id, anchor: anchor), animated: isAnimated)
         }
-    })
+    }, holds: { id in
+        return isComposed.value && driver.holds(id: id as! AnyHashable)
+    }))
 
     guard let position else {
         return
@@ -315,6 +327,8 @@ final class ScrollViewDriver: ScrollDriver {
     let density: Float
     /// Laid out views by ID.
     var targets: [AnyHashable: LayoutCoordinates] = [:]
+    /// Changes when a view first becomes a target, so that a request for a view that isn't laid out yet can wait for it.
+    let targetVersion = mutableStateOf(0)
     /// The content, which moves within the viewport as it scrolls.
     var content: LayoutCoordinates?
     let viewportSize = mutableStateOf(IntSize.Zero)
@@ -330,6 +344,19 @@ final class ScrollViewDriver: ScrollDriver {
 
     var interactionSource: InteractionSource {
         return state.interactionSource
+    }
+
+    /// Record a laid out view, which a request for its ID may have been waiting for.
+    func register(_ id: AnyHashable, _ coordinates: LayoutCoordinates) {
+        if targets[id] == nil {
+            targetVersion.value += 1
+        }
+        targets[id] = coordinates
+    }
+
+    func holds(id: AnyHashable) -> Bool {
+        let version = targetVersion.value
+        return targets[id]?.isAttached == true
     }
 
     func id(at anchor: UnitPoint) -> AnyHashable? {
@@ -414,6 +441,10 @@ final class LazyScrollDriver: ScrollDriver {
 
     var interactionSource: InteractionSource {
         return list?.interactionSource ?? grid!.interactionSource
+    }
+
+    func holds(id: AnyHashable) -> Bool {
+        return items.value.index(for: id) != nil
     }
 
     func id(at anchor: UnitPoint) -> AnyHashable? {

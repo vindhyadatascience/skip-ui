@@ -58,7 +58,7 @@ class ForEachOptionalIDComposeTests {
             indexedItems = { _, _, _, _, _, _, _ -> },
             objectItems = { _, _, _, _, _, _, _ -> },
             objectBindingItems = { _, _, _, _, _, _, _, _ -> },
-            sectionHeader = { _, _ -> 1 },
+            sectionHeader = { _, _, _ -> 1 },
             sectionFooter = { _, _, _ -> 1 }
         )
         loop.produceLazyItems(collector, emptyList(), 0)

@@ -21,6 +21,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
@@ -179,7 +181,7 @@ public struct ScrollView : View, Renderable {
                             $0.set_intrinsicGridAxes(intrinsicGridAxes)
                             if scrollsContent {
                                 $0.clearScrollContainerValues()
-                                $0.set_registerScrollTarget { driver.targets[$0] = $1 }
+                                $0.set_registerScrollTarget { driver.register($0 as! AnyHashable, $1) }
                             }
                             if !isManagingScroll && expansionInsets != EdgeInsets() {
                                 // A lazy container child manages the scroll, and applies content padding itself
@@ -252,23 +254,24 @@ public struct ScrollViewReader : View, Renderable {
         let scrollToIDCollector = PreferenceCollector<ScrollToIDAction>(key: ScrollToIDPreferenceKey.self, state: scrollToID)
         let pending = remember { mutableStateOf<ScrollToIDRequest?>(nil) }
         // Read the current preference when invoked. An onAppear closure can retain the
-        // proxy from the first composition, before descendants register their actions;
-        // a request made before any scroll container has registered is kept until one does.
+        // proxy from the first composition, before descendants register their actions.
+        // A request for a view no registered container holds yet waits for it, as the
+        // container may lay the view out in the same update; a newer request replaces it.
         let scrollProxy = ScrollViewProxy(scrollToID: { id, anchor in
             let current = scrollToID.value.reduced
-            if current.key != nil {
+            if current.holds(id) {
                 pending.value = nil
                 current.action(id, anchor)
             } else {
                 pending.value = ScrollToIDRequest(id: id, anchor: anchor)
             }
         })
-        LaunchedEffect(scrollToID.value.reduced.key, pending.value) {
+        LaunchedEffect(pending.value) {
             if let request = pending.value {
-                let current = scrollToID.value.reduced
-                if current.key != nil {
+                snapshotFlow { scrollToID.value.reduced.holds(request.id) }.first { $0 }
+                if pending.value === request {
                     pending.value = nil
-                    current.action(request.id, request.anchor)
+                    scrollToID.value.reduced.action(request.id, request.anchor)
                 }
             }
         }
@@ -304,7 +307,7 @@ struct ScrollToTopAction : Equatable {
 }
 
 struct ScrollToIDPreferenceKey: PreferenceKey {
-    static let defaultValue = ScrollToIDAction(key: nil, action: { _, _ in })
+    static let defaultValue = ScrollToIDAction(key: nil, action: { _, _ in }, holds: { _ in false })
 
     static func reduce(value: inout ScrollToIDAction, nextValue: () -> ScrollToIDAction) {
         // As on iOS, a reader scrolls whichever of its scroll views holds the ID, such as a list beneath a horizontal
@@ -318,6 +321,8 @@ struct ScrollToIDPreferenceKey: PreferenceKey {
         value = ScrollToIDAction(key: [previous.key, next.key], action: { id, anchor in
             previous.action(id, anchor)
             next.action(id, anchor)
+        }, holds: { id in
+            return previous.holds(id) || next.holds(id)
         })
     }
 }
@@ -327,6 +332,8 @@ struct ScrollToIDAction : Equatable {
     // recompose when the remembered state might change, the preference action is updated
     let key: Any?
     let action: (Any, UnitPoint?) -> Void
+    /// Whether a scroll container currently holds the view with the given ID, which it can scroll to now.
+    let holds: (Any) -> Bool
 
     static func ==(lhs: ScrollToIDAction, rhs: ScrollToIDAction) -> Bool {
         return lhs.key == rhs.key

@@ -50,11 +50,12 @@ class ListRowInsetsComposeTests {
         assertEquals(custom.left, outer.left, 0.1f)
         assertEquals(custom.right, outer.right, 0.1f)
         assertEquals(20f, custom.height, 0.1f)
-        // List keeps a minimum content height, which centers this 20-point probe even with
-        // zero insets. Subtract that measured common offset to isolate the added top inset.
+        // Since 1.67.0 the row's minimum height covers the whole row, as on iOS, so smaller insets do not shrink a
+        // short row: both rows are 48 high and the 20-point probe is centered in what the insets leave.
         val zeroContentOffset = zero.top - zeroBackground.top
         val customContentOffset = custom.top - customBackground.top
-        assertEquals(6f, customContentOffset - zeroContentOffset, 0.1f)
-        assertEquals(14f, customBackground.height - zeroBackground.height, 0.1f)
+        assertEquals(14f, zeroContentOffset, 0.1f)
+        assertEquals(13f, customContentOffset, 0.1f)
+        assertEquals(0f, customBackground.height - zeroBackground.height, 0.1f)
     }
 }

@@ -89,7 +89,7 @@ public struct GridItem {
                     })
                 }
             },
-            sectionHeader: { content, _ in
+            sectionHeader: { content, _, _ in
                 for renderable in content {
                     entries.add(NativeGridEntry(identity: nil, fullSpan: true) { renderable.Render(context: itemContext) })
                 }
