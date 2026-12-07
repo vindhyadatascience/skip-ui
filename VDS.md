@@ -52,3 +52,14 @@ All 47 non-merge patches of `1.66.2..1.66.2-vds.15` are carried. Status:
 ### Known failure not ours
 
 `LayoutTests.testDrawTextDefaultFont` fails on macOS 27 on upstream main too (pre-existing, environment).
+
+### Licence and warning clean-up (RNABrowser-58ug phase 2)
+
+- Our patches follow upstream's Apache-2.0 licence: removed the `SPDX-License-Identifier: MPL-2.0` line from the 96 source and test
+  files our patches added or changed. The three test files that already carry it upstream at 1.67.0 (`IsPresentedEnvironmentTests`,
+  `RememberSaveableStateTests`, `DragReleaseTests.kt`) are upstream's and are untouched.
+- Skip transpiler warnings fixed without behaviour change: the "extension will be moved into its extended type" warnings on
+  `ScrollPosition.swift` (two) and `SafeArea.swift` came from top-level `private` functions in the same file (`alignedOffset`,
+  `userPosition`, `RenderSafeAreaInset`), which make Skip treat the file as having file-private API; they are now module-internal.
+  `ScrollViewDriver.targetVersion` and `viewportSize` declare `MutableState<Int>` / `MutableState<IntSize>` explicitly.
+  `swift build` shows zero Skip warnings; `swift test` JVM run: 653 tests, 0 failed (macOS `LayoutTests.testDrawTextDefaultFont` as before).

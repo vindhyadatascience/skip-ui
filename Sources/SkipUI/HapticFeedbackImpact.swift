@@ -1,5 +1,4 @@
 // Copyright 2026 Skip
-// SPDX-License-Identifier: MPL-2.0
 
 /// Shared impact representation for the native Swift and transpiled Android feedback bridge.
 /// This wire format is an implementation detail, separate from SwiftUI's feedback API.

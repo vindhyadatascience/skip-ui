@@ -228,7 +228,7 @@ extension ScrollDriver {
 
 /// The scroll offset that puts a view's `start` and `length` at `anchor` in the `viewport`, or, for a nil anchor, shows
 /// all of it with the least scrolling from `current`.
-private func alignedOffset(start: Float, length: Float, viewport: Float, current: Float, anchor: Double?) -> Float {
+func alignedOffset(start: Float, length: Float, viewport: Float, current: Float, anchor: Double?) -> Float {
     if let anchor {
         return start - (viewport - length) * Float(anchor)
     }
@@ -312,7 +312,7 @@ private func alignedOffset(start: Float, length: Float, viewport: Float, current
 }
 
 /// A position the user scrolled to, keeping the position's anchor.
-private func userPosition(id: AnyHashable?, anchor: UnitPoint?) -> ScrollPosition {
+func userPosition(id: AnyHashable?, anchor: UnitPoint?) -> ScrollPosition {
     var position = ScrollPosition()
     position.viewID = id
     position.anchor = anchor
@@ -328,10 +328,10 @@ final class ScrollViewDriver: ScrollDriver {
     /// Laid out views by ID.
     var targets: [AnyHashable: LayoutCoordinates] = [:]
     /// Changes when a view first becomes a target, so that a request for a view that isn't laid out yet can wait for it.
-    let targetVersion = mutableStateOf(0)
+    let targetVersion: MutableState<Int> = mutableStateOf(0)
     /// The content, which moves within the viewport as it scrolls.
     var content: LayoutCoordinates?
-    let viewportSize = mutableStateOf(IntSize.Zero)
+    let viewportSize: MutableState<IntSize> = mutableStateOf(IntSize.Zero)
     /// The content's padding at its start and end, in pixels, such as for `safeAreaInset`, which aligning a view and
     /// finding the view at an anchor leave clear.
     var insets: (start: Float, end: Float) = (start: Float(0.0), end: Float(0.0))

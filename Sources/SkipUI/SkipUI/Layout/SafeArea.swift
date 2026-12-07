@@ -185,7 +185,7 @@ extension View {
 #if SKIP
 /// Render content inset by the given amounts. The content is padded, and its safe area is inset so that `GeometryReader`,
 /// `ignoresSafeArea` and scrolling content, which scrolls beneath the insets, see them.
-@Composable private func RenderSafeAreaInset(_ renderable: Renderable, insets: EdgeInsets, context: ComposeContext, boundsPx: Rect?) {
+@Composable func RenderSafeAreaInset(_ renderable: Renderable, insets: EdgeInsets, context: ComposeContext, boundsPx: Rect?) {
     let density = LocalDensity.current
     let isRTL = LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     let safeArea = EnvironmentValues.shared._safeArea
