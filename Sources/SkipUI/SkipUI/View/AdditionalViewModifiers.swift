@@ -23,6 +23,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
@@ -395,6 +398,15 @@ extension View {
     // SKIP @bridge
     public func contextMenu(bridgedMenuItems: any View) -> any View {
         return contextMenu(menuItems: { bridgedMenuItems })
+    }
+
+    // SKIP @bridge
+    public func androidLocationContextMenu(bridgedMenuItems: any View, action: @escaping (Double, Double) -> Bool) -> any View {
+        #if SKIP
+        return ModifiedContent(content: self, modifier: ContextMenuModifier(menuItems: ComposeBuilder.from({ bridgedMenuItems }), longPressAction: action))
+        #else
+        return self
+        #endif
     }
 
     public func contextMenu(@ViewBuilder menuItems: () -> any View, @ViewBuilder preview: () -> any View) -> some View {
@@ -918,22 +930,31 @@ extension View {
 
     // SKIP @bridge
     public func onChange<V>(of value: V, initial: Bool, _ action: @escaping (_ oldValue: V, _ newValue: V) -> Void) -> any View {
+        return onChangeErased(of: value, initial: initial, observationKey: nil, action)
+    }
+
+    /// Keep erased observations of different Swift types in separate state slots.
+    /// The key scopes only this observer; replacing it must not remount content.
+    // SKIP @bridge
+    public func onChangeErased<V>(of value: V, initial: Bool, observationKey: String?, _ action: @escaping (_ oldValue: V, _ newValue: V) -> Void) -> any View {
         #if SKIP
         return ModifiedContent(content: self, modifier: SideEffectModifier { context in
-            let rememberedValue = rememberSaveable(stateSaver: context.stateSaver as! Saver<V, Any>) { mutableStateOf(value) }
-            let rememberedInitial = rememberSaveable(stateSaver: context.stateSaver as! Saver<Bool, Any>) { mutableStateOf(true) }
+            androidx.compose.runtime.key(observationKey) {
+                let rememberedValue = rememberSaveable(stateSaver: context.stateSaver as! Saver<V, Any>) { mutableStateOf(value) }
+                let rememberedInitial = rememberSaveable(stateSaver: context.stateSaver as! Saver<Bool, Any>) { mutableStateOf(true) }
 
-            let isInitial = rememberedInitial.value
-            rememberedInitial.value = false
+                let isInitial = rememberedInitial.value
+                rememberedInitial.value = false
 
-            let oldValue = rememberedValue.value
-            let isUpdate = oldValue != value
-            if isUpdate {
-                rememberedValue.value = value
-            }
+                let oldValue = rememberedValue.value
+                let isUpdate = oldValue != value
+                if isUpdate {
+                    rememberedValue.value = value
+                }
 
-            if (initial && isInitial) || isUpdate {
-                SideEffect { action(oldValue, value) }
+                if (initial && isInitial) || isUpdate {
+                    SideEffect { action(oldValue, value) }
+                }
             }
             return ComposeResult.ok
         })
@@ -1019,10 +1040,17 @@ extension View {
 
     // SKIP @bridge
     public func onGeometryChangeErased<T>(of transform: @escaping (GeometryProxy) -> T, action: @escaping (_ oldValue: T, _ newValue: T) -> Void) -> any View {
+        return onGeometryChangeErased(of: transform, observationKey: nil, action: action)
+    }
+
+    // SKIP @bridge
+    public func onGeometryChangeErased<T>(of transform: @escaping (GeometryProxy) -> T, observationKey: String?, action: @escaping (_ oldValue: T, _ newValue: T) -> Void) -> any View {
         #if SKIP
         return ModifiedContent(content: self, modifier: RenderModifier { renderable, context in
             let geometry = remember { GeometryReaderState() }
-            let storage = remember { GeometryChangeValueStorage() }
+            let storage = androidx.compose.runtime.key(observationKey) {
+                remember { GeometryChangeValueStorage() }
+            }
             let density = LocalDensity.current
             let safeArea = EnvironmentValues.shared._safeArea
 
@@ -1089,9 +1117,30 @@ extension View {
         #endif
     }
 
-    @available(*, unavailable)
     public func onHover(perform action: @escaping (Bool) -> Void) -> some View {
+        #if SKIP
+        // A mouse or trackpad pointer entering and leaving the view (a touch has no hover).
+        // Events are observed on the Initial pass and never consumed, so taps, scrolls and
+        // context menus inside the view behave as before.
+        return ModifiedContent(content: self, modifier: RenderModifier { context in
+            let currentAction = rememberUpdatedState(action)
+            return context.modifier.pointerInput(true) {
+                awaitPointerEventScope {
+                    var listening = true
+                    while listening {
+                        let event = awaitPointerEvent(pass: PointerEventPass.Initial)
+                        if event.type == PointerEventType.Enter {
+                            currentAction.value(true)
+                        } else if event.type == PointerEventType.Exit {
+                            currentAction.value(false)
+                        }
+                    }
+                }
+            }
+        })
+        #else
         return self
+        #endif
     }
 
     // SKIP @bridge
@@ -1196,12 +1245,11 @@ extension View {
         #if SKIP
         let animTx = StateTracking.captureLastReadAndClear()
         return ModifiedContent(content: self, modifier: RenderModifier { renderable, context in
-            let density = LocalDensity.current
             let animatable = (Float(x), Float(y)).asAnimatable(context: context, animTx: animTx)
-            let positionPx = with(density) {
-                IntOffset(animatable.value.0.dp.roundToPx(), animatable.value.1.dp.roundToPx())
-            }
-            PositionLayout(content: renderable, x: Double(animatable.value.0), y: Double(animatable.value.1), context: context)
+            PositionLayout(content: renderable, position: {
+                let value = animatable.value
+                return CGPoint(x: Double(value.0), y: Double(value.1))
+            }, context: context)
         })
         #else
         return self
