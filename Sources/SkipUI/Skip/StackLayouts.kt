@@ -612,6 +612,7 @@ interface VStackColumnScope {
     @Stable fun Modifier.alignBy(alignmentLineBlock: (Measured) -> Int): Modifier
 }
 
+@PublishedApi
 internal object VStackColumnScopeInstance : VStackColumnScope {
     @Stable
     override fun Modifier.flexible(ideal: Float?, min: Float?, max: Float?): Modifier {
