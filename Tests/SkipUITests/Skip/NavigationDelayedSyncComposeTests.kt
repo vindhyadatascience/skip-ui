@@ -105,4 +105,97 @@ class NavigationDelayedSyncComposeTests {
         rule.runOnIdle { assertNull(checkNotNull(navigator).state(forPushKey = key)) }
         rule.onNodeWithText("Pushed 0").assertDoesNotExist()
     }
+
+    private class SameRouteValue(val routeKey: String, val version: Int) {
+        override fun toString(): String = routeKey
+    }
+
+    /// Re-pushing a value destination with the same route within the 1 s delayed-sync window must
+    /// install a fresh BackStackState instead of reusing the popped entry's stale targetValue and
+    /// closure (RNABrowser-sqka).
+    @Test fun aRepushedValueDestinationWithinSyncWindowGetsFreshState() {
+        val path = mutableStateOf(listOf<SameRouteValue>())
+        var navigator: Navigator? = null
+        rule.setContent {
+            val context = remember { ComposeContext() }
+            NavigationStack(
+                path = Binding(
+                    get = { skip.lib.Array(path.value) },
+                    set = { updated -> path.value = updated.toList().map { it as SameRouteValue } }
+                ),
+                root = {
+                    ComposeView(content = { _ -> navigator = LocalNavigator.current })
+                        .navigationDestination(for_ = SameRouteValue::class) { value: SameRouteValue ->
+                            Text(verbatim = "Dest ${value.routeKey} v=${value.version}")
+                        }
+                }
+            ).Compose(context = context)
+        }
+        rule.runOnIdle { path.value = listOf(SameRouteValue("same", 1)); Snapshot.sendApplyNotifications() }
+        rule.mainClock.advanceTimeBy(500L)
+        rule.onNodeWithText("Dest same v=1").assertExists()
+        val key = SkipNavigationStackPushKey(destinationIndex = 0, identifier = "same")
+        var firstState: Navigator.BackStackState? = null
+        rule.runOnIdle {
+            firstState = checkNotNull(navigator).state(forPushKey = key)
+            assertNotNull(firstState)
+            assertEquals(1, (firstState?.targetValue as? SameRouteValue)?.version)
+        }
+        // Pop and re-push the same route within 100 ms (before the 1 s delayed sync clears it).
+        rule.runOnIdle {
+            path.value = emptyList()
+            Snapshot.sendApplyNotifications()
+        }
+        rule.mainClock.advanceTimeBy(100L)
+        rule.runOnIdle {
+            path.value = listOf(SameRouteValue("same", 2))
+            Snapshot.sendApplyNotifications()
+        }
+        rule.mainClock.advanceTimeBy(500L)
+        rule.runOnIdle {
+            val secondState = checkNotNull(navigator).state(forPushKey = key)
+            assertNotNull(secondState)
+            assertFalse("Re-push within 1 s reused popped BackStackState", secondState === firstState)
+            assertEquals(2, (secondState?.targetValue as? SameRouteValue)?.version)
+        }
+        rule.onNodeWithText("Dest same v=2").assertExists()
+        rule.mainClock.advanceTimeBy(2000L)
+        rule.waitForIdle()
+        rule.onNodeWithText("Dest same v=2").assertExists()
+    }
+
+    /// Ongoing stack mutations must not reset the 1 s eviction window of an earlier popped entry
+    /// (RNABrowser-sqka).
+    @Test fun continuousStackChangesStillEvictEarlierPoppedEntry() {
+        val itemA = mutableStateOf<String?>(null)
+        val itemB = mutableStateOf<String?>(null)
+        var navigator: Navigator? = null
+        rule.setContent {
+            val context = remember { ComposeContext() }
+            NavigationStack(root = {
+                ComposeView(content = { _ -> navigator = LocalNavigator.current })
+                    .navigationDestination(
+                        item = Binding(get = { itemA.value }, set = { itemA.value = it }),
+                        destination = { value: String -> Text(verbatim = "A $value") })
+                    .navigationDestination(
+                        item = Binding(get = { itemB.value }, set = { itemB.value = it }),
+                        destination = { value: String -> Text(verbatim = "B $value") })
+            }).Compose(context = context)
+        }
+        rule.runOnIdle { itemA.value = "1"; Snapshot.sendApplyNotifications() }
+        rule.mainClock.advanceTimeBy(200L)
+        val keyA = SkipNavigationStackPushKey(destinationIndex = Navigator.destinationCount - 1, identifier = "0")
+        rule.runOnIdle { assertNotNull(checkNotNull(navigator).state(forPushKey = keyA)) }
+        // Pop A at t=0, then keep pushing B every 400 ms across 1.2 s so a naive stackEffectKey
+        // LaunchedEffect would keep cancelling and never evict A.
+        rule.runOnIdle { itemA.value = null; Snapshot.sendApplyNotifications() }
+        rule.mainClock.advanceTimeBy(400L)
+        rule.runOnIdle { itemB.value = "b1"; Snapshot.sendApplyNotifications() }
+        rule.mainClock.advanceTimeBy(400L)
+        rule.runOnIdle { itemB.value = null; Snapshot.sendApplyNotifications() }
+        rule.mainClock.advanceTimeBy(400L)
+        rule.runOnIdle {
+            assertNull("Earlier popped entry A was not evicted despite >1 s elapsing", checkNotNull(navigator).state(forPushKey = keyA))
+        }
+    }
 }

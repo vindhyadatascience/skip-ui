@@ -232,7 +232,7 @@ class XCSnapshotTestCase: SkipUITestCase {
 
         let bitmapCanvas = android.graphics.Canvas(bitmap)
 
-        let paint = androidx.compose.ui.graphics.Paint().asFrameworkPaint()
+        let paint = android.graphics.Paint()
         if let antiAlias = antiAlias {
             // doesn't seem to work
             paint.isAntiAlias = antiAlias

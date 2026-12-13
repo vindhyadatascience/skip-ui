@@ -65,6 +65,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -98,7 +99,9 @@ import androidx.navigation3.ui.defaultTransitionSpec
 import kotlin.reflect.full.superclasses
 import kotlinx.serialization.Serializable
 import androidx.compose.runtime.key
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 #endif
 
 // SKIP @bridge
@@ -926,6 +929,7 @@ private func mergeNavigationDestinationsWithLayoutHints(_ destinations: Navigati
     private var navigationPath: Binding<NavigationPath>?
 
     private var backStackState: [String: BackStackState] = [:]
+    private var poppedStateSyncJob: Job? = nil
     // Shared by all entries. Navigation3 can keep an entry's saved state after we prune its BackStackState, then
     // restore it when the same value is pushed again. A per-entry saver would be new and empty at that point, so
     // every rememberSaveable in the entry would restore null. Keys are unique and values are held weakly by key.
@@ -1140,22 +1144,31 @@ private func mergeNavigationDestinationsWithLayoutHints(_ destinations: Navigati
             }
         }
 
-        // Sync the back stack with remaining states. We delay this to allow views that receive compose calls while
-        // animating away to find their state
-        let stackEffectKey = stackKeys.map { stableEntryId(forKey: $0) }.joinToString(separator: "|")
-        LaunchedEffect(stackEffectKey) {
-            delay(1000) // 1 second
-            // Keep every entry on the stack now, not only those on it when this second began: an
-            // entry pushed since, before the next composition restarts this effect, would lose its
-            // state here and be discarded as unrestorable (GeneFox RNABrowser-ghim).
-            var syncedBackStackState: [String: BackStackState] = [:]
-            for key in navBackStack.toList() {
-                let entryId = stableEntryId(forKey: key)
-                if let state = backStackState[entryId] {
-                    syncedBackStackState[entryId] = state
+        // Sync the back stack with remaining states. Keep popped entries alive for at least 1 s
+        // so outgoing transitions can compose, without restarting the countdown on unrelated stack
+        // changes (RNABrowser-sqka / RNABrowser-ghim).
+        let coroutineScope = rememberCoroutineScope()
+        let hasPoppedEntries = backStackState.keys.contains { !entryIDs.contains($0) }
+        let navigator = self
+        SideEffect {
+            if hasPoppedEntries, navigator.poppedStateSyncJob?.isActive != true {
+                navigator.poppedStateSyncJob = coroutineScope.launch {
+                    while true {
+                        let liveBefore = Set(navigator.navBackStack.toList().map { navigator.stableEntryId(forKey: $0) })
+                        let candidates = navigator.backStackState.keys.filter { !liveBefore.contains($0) }
+                        if candidates.isEmpty { break }
+                        delay(1000) // 1 second
+                        let liveAfter = Set(navigator.navBackStack.toList().map { navigator.stableEntryId(forKey: $0) })
+                        var syncedBackStackState = navigator.backStackState
+                        for id in candidates {
+                            if !liveAfter.contains(id) {
+                                syncedBackStackState.removeValue(forKey: id)
+                            }
+                        }
+                        navigator.backStackState = syncedBackStackState
+                    }
                 }
             }
-            backStackState = syncedBackStackState
         }
     }
 
@@ -1251,14 +1264,15 @@ private func mergeNavigationDestinationsWithLayoutHints(_ destinations: Navigati
         keyboardController?.hide()
         navBackStack.add(pushKey)
         let entryId = stableEntryId(forKey: pushKey)
-        var state = backStackState[entryId]
-        if state == nil {
-            state = BackStackState(id: entryId, route: route, destination: destination, targetValue: targetValue, layoutHints: layoutHints, stateSaver: stateSaver)
-            backStackState[entryId] = state
-        }
+        // Always install a fresh BackStackState on push: if a value destination was popped and
+        // re-pushed before the 1 s delayed state sync cleared its outgoing BackStackState, reusing
+        // the stale entry would retain the old destination closure, targetValue, and layoutHints
+        // (RNABrowser-sqka).
+        let state = BackStackState(id: entryId, route: route, destination: destination, targetValue: targetValue, layoutHints: layoutHints, stateSaver: stateSaver)
         if let binding {
-            state?.binding = binding
+            state.binding = binding
         }
+        backStackState[entryId] = state
         return entryId
     }
 
