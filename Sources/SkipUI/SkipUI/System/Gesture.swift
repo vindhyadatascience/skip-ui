@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -958,8 +959,11 @@ func detectDragGesturesWithScrollAxes(onDragEnd: (PointerInputChange?) -> Void, 
     var overSlop: Offset
     awaitEachGesture {
         let initialDown = awaitFirstDown(requireUnconsumed: false, pass: PointerEventPass.Initial)
-        // A parent context menu already claimed this secondary press.
-        if initialDown.isConsumed { return }
+        // A parent context menu already claimed this secondary press. Only a secondary press is skipped: a parent
+        // DragGesture(minimumDistance: 0) also consumes the down on this pass, and a nested drag must still start then.
+        if initialDown.isConsumed && currentEvent.buttons.isSecondaryPressed {
+            return
+        }
         let awaitTouchSlop = shouldAwaitTouchSlop()
         if (!awaitTouchSlop) {
             initialDown.consume()
