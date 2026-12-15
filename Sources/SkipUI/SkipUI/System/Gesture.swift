@@ -194,6 +194,7 @@ public struct DragGesture : Gesture, BridgedGesture {
         public var velocity: CGSize
         public var predictedEndLocation: CGPoint
         public var predictedEndTranslation: CGSize
+        public var isCancelled: Bool = false
     }
 
     public var minimumDistance: CGFloat
@@ -214,6 +215,8 @@ public struct DragGesture : Gesture, BridgedGesture {
 // SKIP @bridge
 public struct DragGestureValue {
     // SKIP @bridge
+    public let isCancelled: Bool
+    // SKIP @bridge
     public let time: Double
     // SKIP @bridge
     public let locationX: CGFloat
@@ -233,6 +236,7 @@ public struct DragGestureValue {
     public let predictedEndLocationY: CGFloat
 
     init(_ value: DragGesture.Value) {
+        self.isCancelled = value.isCancelled
         self.time = value.time.timeIntervalSinceReferenceDate
         self.locationX = value.location.x
         self.locationY = value.location.y
@@ -585,8 +589,9 @@ public struct ModifiedGesture<V> : Gesture {
         onChanged.forEach { $0(value as! V) }
     }
 
-    func onDragEnd(location: CGPoint, translation: CGSize) {
-        let value = dragValue(location: location, translation: translation)
+    func onDragEnd(location: CGPoint, translation: CGSize, isCancelled: Bool = false) {
+        var value = dragValue(location: location, translation: translation)
+        value.isCancelled = isCancelled
         onEnded.forEach { $0(value as! V) }
     }
 
@@ -778,7 +783,7 @@ final class GestureModifier: RenderModifier {
                         dragGesture.onDragChange(location: location, translation: translation)
                     }
                 }
-                let onDragEnd: (PointerInputChange?) -> Void = { change in
+                let onDragEnd: (PointerInputChange?, Bool) -> Void = { change, isCancelled in
                     if let change {
                         // A release can carry movement that was never delivered in a move event.
                         let delta = change.positionChangeIgnoreConsumed()
@@ -797,10 +802,10 @@ final class GestureModifier: RenderModifier {
                         let positionX = (with(density) { positionPx.x.toDp() }).value
                         let positionY = (with(density) { positionPx.y.toDp() }).value
                         let location = CGPoint(x: CGFloat(positionX), y: CGFloat(positionY))
-                        dragGesture.onDragEnd(location: location, translation: translation)
+                        dragGesture.onDragEnd(location: location, translation: translation, isCancelled: isCancelled)
                     }
                 }
-                detectDragGesturesWithScrollAxes(onDrag: onDrag, onDragEnd: onDragEnd, onDragCancel: { onDragEnd(nil) }, shouldAwaitTouchSlop: { !noMinimumDistance }, scrollAxes: scrollAxes)
+                detectDragGesturesWithScrollAxes(onDrag: onDrag, onDragEnd: { onDragEnd($0, false) }, onDragCancel: { onDragEnd(nil, true) }, shouldAwaitTouchSlop: { !noMinimumDistance }, scrollAxes: scrollAxes)
             }
         }
 
@@ -830,7 +835,7 @@ final class GestureModifier: RenderModifier {
                         dragGesture.onDragChange(location: location, translation: translation)
                     }
                 }
-                let onDragEnd: (PointerInputChange?) -> Void = { change in
+                let onDragEnd: (PointerInputChange?, Bool) -> Void = { change, isCancelled in
                     if let change {
                         // A release can carry movement that was never delivered in a move event.
                         let delta = change.positionChangeIgnoreConsumed()
@@ -849,10 +854,10 @@ final class GestureModifier: RenderModifier {
                         let positionX = (with(density) { positionPx.x.toDp() }).value
                         let positionY = (with(density) { positionPx.y.toDp() }).value
                         let location = CGPoint(x: CGFloat(positionX), y: CGFloat(positionY))
-                        dragGesture.onDragEnd(location: location, translation: translation)
+                        dragGesture.onDragEnd(location: location, translation: translation, isCancelled: isCancelled)
                     }
                 }
-                detectSimultaneousDragGestures(onDrag: onDrag, onDragEnd: onDragEnd, onDragCancel: { onDragEnd(nil) }, shouldAwaitTouchSlop: { !noMinimumDistance })
+                detectSimultaneousDragGestures(onDrag: onDrag, onDragEnd: { onDragEnd($0, false) }, onDragCancel: { onDragEnd(nil, true) }, shouldAwaitTouchSlop: { !noMinimumDistance })
             }
         }
 
@@ -937,6 +942,8 @@ func detectDragGesturesWithScrollAxes(onDragEnd: (PointerInputChange?) -> Void, 
     var overSlop: Offset
     awaitEachGesture {
         let initialDown = awaitFirstDown(requireUnconsumed: false, pass: PointerEventPass.Initial)
+        // A parent context menu already claimed this secondary press.
+        if initialDown.isConsumed { return }
         let awaitTouchSlop = shouldAwaitTouchSlop()
         if (!awaitTouchSlop) {
             initialDown.consume()
@@ -1004,11 +1011,7 @@ func detectSimultaneousDragGestures(onDrag: (PointerInputChange, Offset) -> Void
             let event = awaitPointerEvent(pass: PointerEventPass.Initial)
             let change = event.changes.firstOrNull { $0.id == down.id }
             if change == nil {
-                if accepted {
-                    onDragEnd(nil)
-                } else {
-                    onDragCancel()
-                }
+                onDragCancel()
                 break
             }
 
