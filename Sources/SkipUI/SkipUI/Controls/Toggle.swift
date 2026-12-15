@@ -352,15 +352,5 @@ final class BridgedToggleStyle : ToggleStyle {
         return ToggleStyleBridgedConfiguration(label: configuration.label, getIsOn: { configuration.isOn }, setIsOn: { configuration.isOn = $0 }, environmentSupports: environmentSupports)
     }
 }
-
-@Composable private func bridgedEnvironmentSupports(forKeys keys: [String]) -> [String: EnvironmentSupport] {
-    var environmentSupports: [String: EnvironmentSupport] = [:]
-    for key in keys {
-        if let environmentSupport = EnvironmentValues.shared.bridged(key: key) {
-            environmentSupports[key] = environmentSupport
-        }
-    }
-    return environmentSupports
-}
 #endif
 #endif
