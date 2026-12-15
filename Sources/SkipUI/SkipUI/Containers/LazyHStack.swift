@@ -63,11 +63,15 @@ public struct LazyHStack : View, Renderable {
             let flingBehavior = scrollTargetBehavior is ViewAlignedScrollTargetBehavior ? rememberSnapFlingBehavior(listState, SnapPosition.Start) : ScrollableDefaults.flingBehavior()
             let density = LocalDensity.current.density
             let driver = remember(listState) { LazyScrollDriver(list: listState, items: itemCollector, density: density) }
-            ScrollDriverEffects(driver, position: EnvironmentValues.shared._scrollPosition, context: context)
+            ScrollDriverEffects(driver, position: EnvironmentValues.shared._scrollPosition, onGeometryChange: EnvironmentValues.shared._onScrollGeometryChange, context: context)
 
+            // When scrolling, the edge effects belong to this container, not to scroll containers in its items
             EnvironmentValues.shared.setValues {
                 $0.set_scrollTargetBehavior(nil)
                 $0.clearScrollContainerValues()
+                if isScrollEnabled {
+                    $0.set_scrollEdgeEffects(nil)
+                }
                 return ComposeResult.ok
             } in: {
                 // Combine contentPadding with contentMargins additively

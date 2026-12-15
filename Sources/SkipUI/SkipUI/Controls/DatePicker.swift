@@ -30,6 +30,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -293,24 +294,28 @@ public struct DatePicker : View, Renderable {
 // SKIP INSERT: @OptIn(ExperimentalMaterial3Api::class)
 @Composable func SimpleDatePickerDialog(onDismissRequest: () -> Void, isCalendar: Bool = false, content: @Composable () -> Void) {
     let compact = EnvironmentValues.shared.horizontalSizeClass == .compact
+    // A dialog has its own window registry. Keep its content under the presenting view's state holder.
+    let contentState = rememberSaveableStateHolder()
     BasicAlertDialog(modifier: Modifier.wrapContentHeight(), onDismissRequest: onDismissRequest, properties: DialogProperties(usePlatformDefaultWidth: false)) {
-        BoxWithConstraints {
-            // Material 3's date-entry container has a 360dp minimum width.
-            // Give it that space before retaining the usual outer margins.
-            let horizontalPadding = compact && (!isCalendar || maxWidth >= 392.dp) ? 16.dp : 0.dp
-            let needsHorizontalScroll = isCalendar && maxWidth < 360.dp
-            let scrollState = rememberScrollState()
-            Surface(modifier: Modifier.padding(horizontal: horizontalPadding), shape: DatePickerDefaults.shape) {
-                Column(verticalArrangement: Arrangement.SpaceBetween) {
-                    var contentModifier = Modifier.weight(Float(1.0), fill: false)
-                    if needsHorizontalScroll {
-                        contentModifier = contentModifier.horizontalScroll(scrollState)
-                    }
-                    Box(contentModifier) {
+        contentState.SaveableStateProvider(true) {
+            BoxWithConstraints {
+                // Material 3's date-entry container has a 360dp minimum width.
+                // Give it that space before retaining the usual outer margins.
+                let horizontalPadding = compact && (!isCalendar || maxWidth >= 392.dp) ? 16.dp : 0.dp
+                let needsHorizontalScroll = isCalendar && maxWidth < 360.dp
+                let scrollState = rememberScrollState()
+                Surface(modifier: Modifier.padding(horizontal: horizontalPadding), shape: DatePickerDefaults.shape) {
+                    Column(verticalArrangement: Arrangement.SpaceBetween) {
+                        var contentModifier = Modifier.weight(Float(1.0), fill: false)
                         if needsHorizontalScroll {
-                            Box(Modifier.width(360.dp)) { content() }
-                        } else {
-                            content()
+                            contentModifier = contentModifier.horizontalScroll(scrollState)
+                        }
+                        Box(contentModifier) {
+                            if needsHorizontalScroll {
+                                Box(Modifier.width(360.dp)) { content() }
+                            } else {
+                                content()
+                            }
                         }
                     }
                 }

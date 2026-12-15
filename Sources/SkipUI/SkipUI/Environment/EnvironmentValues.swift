@@ -290,6 +290,23 @@ extension EnvironmentValues {
         lastSetValues[compositionLocal] = value ?? Unit
     }
 
+    /// Returning evaluation provides a fresh stacked value on every pass. A nested modifier in the same restart
+    /// scope must not subscribe to that value, or each evaluation schedules another one.
+    @Composable private func stackedBuiltinValue(key: AnyHashable) -> Any? {
+        let current = ReadBridgedEnvironmentValue(compositionLocal(key: key, defaultValue: { nil }))
+        return current == Unit ? nil : current
+    }
+
+    /// The button style that a `ButtonStyleModifier` stacks its style on.
+    @Composable func _buttonStyleToStackOn() -> StackedButtonStyle? {
+        return stackedBuiltinValue(key: "_buttonStyle") as! StackedButtonStyle?
+    }
+
+    /// The toggle style that a `ToggleStyleModifier` stacks its style on.
+    @Composable func _toggleStyleToStackOn() -> StackedToggleStyle? {
+        return stackedBuiltinValue(key: "_toggleStyle") as! StackedToggleStyle?
+    }
+
     // MARK: - Builtin EnvironmentValues bridging
     // Note: Must be matched by equivalent code in SkipSwiftUI.EnvironmentValues
 
@@ -393,7 +410,9 @@ extension EnvironmentValues {
         case "isSearching":
             return false
         case "horizontalSizeClass":
-            return false
+            let rawValue = value?.builtinValue as? Int
+            sethorizontalSizeClass(rawValue == nil ? nil : UserInterfaceSizeClass(rawValue: rawValue!))
+            return true
         case "layoutDirection":
             let rawValue = value?.builtinValue as? Int
             let layoutDirection: LayoutDirection = rawValue == nil ? .leftToRight : LayoutDirection(rawValue: rawValue!) ?? .leftToRight
@@ -432,7 +451,9 @@ extension EnvironmentValues {
             }
             return true
         case "verticalSizeClass":
-            return false
+            let rawValue = value?.builtinValue as? Int
+            setverticalSizeClass(rawValue == nil ? nil : UserInterfaceSizeClass(rawValue: rawValue!))
+            return true
         default:
             return false
         }
@@ -468,8 +489,10 @@ extension EnvironmentValues {
         set { setBuiltinValue(key: "font", value: newValue, defaultValue: { nil }) }
     }
 
+    /// The window's unless set. As on iOS, a set value also decides whether a `NavigationSplitView` collapses.
     public var horizontalSizeClass: UserInterfaceSizeClass? {
-        UserInterfaceSizeClass.fromWindowWidthSizeClass(currentWindowAdaptiveInfo().windowSizeClass.windowWidthSizeClass)
+        get { builtinValue(key: "horizontalSizeClass", defaultValue: { nil }) as! UserInterfaceSizeClass? ?? UserInterfaceSizeClass.fromWindowWidthSizeClass(currentWindowAdaptiveInfo().windowSizeClass.windowWidthSizeClass) }
+        set { setBuiltinValue(key: "horizontalSizeClass", value: newValue, defaultValue: { nil }) }
     }
 
     public var isEnabled: Bool {
@@ -567,8 +590,10 @@ extension EnvironmentValues {
         set { setBuiltinValue(key: "truncationMode", value: newValue, defaultValue: { nil }) }
     }
 
+    /// The window's unless set.
     public var verticalSizeClass: UserInterfaceSizeClass? {
-        UserInterfaceSizeClass.fromWindowHeightSizeClass(currentWindowAdaptiveInfo().windowSizeClass.windowHeightSizeClass)
+        get { builtinValue(key: "verticalSizeClass", defaultValue: { nil }) as! UserInterfaceSizeClass? ?? UserInterfaceSizeClass.fromWindowHeightSizeClass(currentWindowAdaptiveInfo().windowSizeClass.windowHeightSizeClass) }
+        set { setBuiltinValue(key: "verticalSizeClass", value: newValue, defaultValue: { nil }) }
     }
 
     public var accessibilityEnabled: Bool {
@@ -711,6 +736,11 @@ extension EnvironmentValues {
     var _buttonStyle: StackedButtonStyle? {
         get { builtinValue(key: "_buttonStyle", defaultValue: { nil }) as! StackedButtonStyle? }
         set { setBuiltinValue(key: "_buttonStyle", value: newValue, defaultValue: { nil }) }
+    }
+
+    var _toggleStyle: StackedToggleStyle? {
+        get { builtinValue(key: "_toggleStyle", defaultValue: { nil }) as! StackedToggleStyle? }
+        set { setBuiltinValue(key: "_toggleStyle", value: newValue, defaultValue: { nil }) }
     }
 
     var _contentPadding: EdgeInsets {
@@ -973,6 +1003,29 @@ extension EnvironmentValues {
         set { setBuiltinValue(key: "_scrollDisabled", value: newValue, defaultValue: { false }) }
     }
 
+    var _scrollEdgeEffects: ScrollEdgeEffects? {
+        get { builtinValue(key: "_scrollEdgeEffects", defaultValue: { nil }) as! ScrollEdgeEffects? }
+        set { setBuiltinValue(key: "_scrollEdgeEffects", value: newValue, defaultValue: { nil }) }
+    }
+
+    /// The edges where the navigation stack has bars that scroll containers can draw their edge effects beneath.
+    var _scrollEdgeEffectBars: Edge.Set {
+        get { builtinValue(key: "_scrollEdgeEffectBars", defaultValue: { Edge.Set(rawValue: 0) }) as! Edge.Set }
+        set { setBuiltinValue(key: "_scrollEdgeEffectBars", value: newValue, defaultValue: { Edge.Set(rawValue: 0) }) }
+    }
+
+    /// Where the navigation stack's bars are, so that scroll containers can draw their edge effects beneath them.
+    var _scrollEdgeEffectBarBounds: ScrollEdgeEffectBarBounds? {
+        get { builtinValue(key: "_scrollEdgeEffectBarBounds", defaultValue: { nil }) as! ScrollEdgeEffectBarBounds? }
+        set { setBuiltinValue(key: "_scrollEdgeEffectBarBounds", value: newValue, defaultValue: { nil }) }
+    }
+
+    /// The nearest background style, which scroll edge effects wash content toward.
+    var _scrollEdgeEffectBackground: ShapeStyle? {
+        get { builtinValue(key: "_scrollEdgeEffectBackground", defaultValue: { nil }) as! ShapeStyle? }
+        set { setBuiltinValue(key: "_scrollEdgeEffectBackground", value: newValue, defaultValue: { nil }) }
+    }
+
     var _scrollIndicatorVisibility: ScrollIndicatorVisibility {
         get { builtinValue(key: "_scrollIndicatorVisibility", defaultValue: { ScrollIndicatorVisibility.automatic }) as! ScrollIndicatorVisibility }
         set { setBuiltinValue(key: "_scrollIndicatorVisibility", value: newValue, defaultValue: { ScrollIndicatorVisibility.automatic }) }
@@ -981,6 +1034,12 @@ extension EnvironmentValues {
     var _scrollTargetBehavior: ScrollTargetBehavior? {
         get { builtinValue(key: "_scrollTargetBehavior", defaultValue: { nil }) as! ScrollTargetBehavior? }
         set { setBuiltinValue(key: "_scrollTargetBehavior", value: newValue, defaultValue: { nil }) }
+    }
+
+    /// Called by the nearest scroll container as its geometry changes.
+    var _onScrollGeometryChange: ((ScrollGeometry) -> Void)? {
+        get { builtinValue(key: "_onScrollGeometryChange", defaultValue: { nil }) as! ((ScrollGeometry) -> Void)? }
+        set { setBuiltinValue(key: "_onScrollGeometryChange", value: newValue, defaultValue: { nil }) }
     }
 
     var _scrollPosition: Binding<ScrollPosition>? {

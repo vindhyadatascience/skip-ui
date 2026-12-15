@@ -1096,6 +1096,20 @@ Support levels:
        </td>
     </tr>
     <tr>
+      <td>🟢</td>
+      <td>
+          <details>
+              <summary><code>NavigationSplitView</code></summary>
+              <ul>
+                  <li>See <a href="#navigation">Navigation</a></li>
+                  <li>Two- and three-column initializers, with or without <code>columnVisibility</code> and <code>preferredCompactColumn</code> bindings</li>
+                  <li><code>columnVisibility</code> supports <code>.detailOnly</code> and <code>.doubleColumn</code></li>
+                  <li>No sidebar toggle button</li>
+              </ul>
+          </details>      
+       </td>
+    </tr>
+    <tr>
       <td>✅</td>
       <td><code>Oval</code> (<a href="https://skip.dev/docs/components/shape/">example</a>)</td>
     </tr>
@@ -1371,6 +1385,8 @@ Support levels:
               <summary><code>Toggle</code> (<a href="https://skip.dev/docs/components/toggle/">example</a>)</summary>
               <ul>
                   <li><code>init(isOn: Binding&lt;Bool>, @ViewBuilder label: () -> any View)</code></li>
+                  <li><code>init(_ title: String, isOn: Binding&lt;Bool>)</code>, and the <code>LocalizedStringKey</code> and <code>LocalizedStringResource</code> variants</li>
+                  <li><code>init(_ configuration: ToggleStyleConfiguration)</code></li>
               </ul>
           </details>      
        </td>
@@ -1596,7 +1612,8 @@ Support levels:
                   <li><code>.borderless</code></li>
                   <li><code>.bordered</code></li>
                   <li><code>.borderedProminent</code></li>
-                  <li>Custom styles are not supported</li>
+                  <li>Custom <code>ButtonStyle</code> and <code>PrimitiveButtonStyle</code> types, with <code>makeBody(configuration:)</code></li>
+                  <li><code>Button(_ configuration: PrimitiveButtonStyleConfiguration)</code></li>
               </ul>
           </details>      
        </td>
@@ -1634,6 +1651,21 @@ Support levels:
     <tr>
       <td>✅</td>
       <td><code>.confirmationDialog</code> (<a href="https://skip.dev/docs/components/confirmationdialog/">example</a>)</td>
+    </tr>
+    <tr>
+      <td>🟢</td>
+      <td>
+          <details>
+              <summary><code>.contentMargins</code></summary>
+              <ul>
+                  <li><code>func contentMargins(_ edges: Edge.Set = .all, _ insets: EdgeInsets, for placement: ContentMarginPlacement = .automatic) -> some View</code></li>
+                  <li><code>func contentMargins(_ edges: Edge.Set = .all, _ length: CGFloat?, for placement: ContentMarginPlacement = .automatic) -> some View</code></li>
+                  <li><code>func contentMargins(length: CGFloat, for placement: ContentMarginPlacement = .automatic) -> some View</code></li>
+                  <li>Applies to <code>ScrollView</code>, <code>List</code>, and lazy stacks and grids</li>
+                  <li><code>.scrollIndicators</code> placement is a no-op, since Android shows no scroll indicators</li>
+              </ul>
+          </details>      
+       </td>
     </tr>
     <tr>
       <td>🟠</td>
@@ -1905,6 +1937,29 @@ Support levels:
       <td>🟢</td>
       <td>
           <details>
+              <summary><code>.navigationSplitViewColumnWidth</code></summary>
+              <ul>
+                  <li><code>func navigationSplitViewColumnWidth(_ width: CGFloat) -> some View</code></li>
+                  <li><code>func navigationSplitViewColumnWidth(min: CGFloat? = nil, ideal: CGFloat, max: CGFloat? = nil) -> some View</code>: uses <code>ideal</code></li>
+              </ul>
+          </details>      
+       </td>
+    </tr>
+    <tr>
+      <td>🟡</td>
+      <td>
+          <details>
+              <summary><code>.navigationSplitViewStyle</code></summary>
+              <ul>
+                  <li><code>.automatic</code> and <code>.balanced</code> only, as no-ops: columns always sit side by side at their preferred widths</li>
+              </ul>
+          </details>      
+       </td>
+    </tr>
+    <tr>
+      <td>🟢</td>
+      <td>
+          <details>
               <summary><code>.navigationTitle</code></summary>
               <ul>
                   <li><code>func navigationTitle(_ title: String) -> some View</code></li>
@@ -1959,6 +2014,20 @@ Support levels:
     <tr>
       <td>✅</td>
       <td><code>.onReceive</code></td>
+    </tr>
+    <tr>
+      <td>🟢</td>
+      <td>
+          <details>
+              <summary><code>.onScrollGeometryChange</code></summary>
+              <ul>
+                <li>Works with <code>ScrollView</code>, <code>List</code>, <code>LazyHStack</code>, <code>LazyVStack</code>, <code>LazyHGrid</code>, and <code>LazyVGrid</code></li>
+                <li>In <code>List</code> and lazy containers, the content offset and size estimate the size of items that haven't been laid out from the measured ones</li>
+                <li>Content padding, such as for <code>safeAreaInset</code>, and the space a <code>List</code>'s header and footer reserve beneath bars are reported as <code>contentInsets</code></li>
+                <li>As on iOS, a <code>ScrollView</code>'s <code>containerSize</code> leaves out its insets, while a <code>List</code>'s is its full size</li>
+              </ul>
+          </details>
+       </td>
     </tr>
     <tr>
       <td>✅</td>
@@ -2178,6 +2247,17 @@ Support levels:
       <td>🟢</td>
       <td>
           <details>
+              <summary><code>.scrollDisabled</code></summary>
+              <ul>
+                  <li>Applies to <code>ScrollView</code>, lazy stacks and grids, and paged <code>TabView</code></li>
+              </ul>
+          </details>      
+       </td>
+    </tr>
+    <tr>
+      <td>🟢</td>
+      <td>
+          <details>
               <summary><code>.scrollDismissesKeyboard</code></summary>
               <ul>
 		    <li>In Compose, the default behavior (<code>.automatic</code>) is to never dismiss on scroll</li>
@@ -2186,6 +2266,48 @@ Support levels:
           </details>      
        </td>
     </tr>	  
+    <tr>
+      <td>🟢</td>
+      <td>
+          <details>
+              <summary><code>.scrollEdgeEffectHidden</code></summary>
+              <ul>
+                  <li><code>func scrollEdgeEffectHidden(_ hidden: Bool = true, for edges: Edge.Set = .all) -> some View</code></li>
+                  <li>Hiding an edge turns its effect off, and its bar keeps its usual look. On its own, this modifier changes nothing</li>
+              </ul>
+          </details>
+       </td>
+    </tr>
+    <tr>
+      <td>🟢</td>
+      <td>
+          <details>
+              <summary><code>.scrollEdgeEffectStyle</code></summary>
+              <ul>
+                  <li><code>func scrollEdgeEffectStyle(_ style: ScrollEdgeEffectStyle?, for edges: Edge.Set) -> some View</code></li>
+                  <li>Applies to vertical <code>ScrollView</code>, <code>List</code>, <code>LazyVStack</code> and <code>LazyVGrid</code> containers in a <code>NavigationStack</code>, at the top and bottom edges</li>
+                  <li>A container with edge effects extends beneath the stack's navigation bar and bottom toolbar, which drop their default backgrounds. While content is scrolled beneath a bar, the bar region blurs it and washes it toward the background</li>
+                  <li><code>.hard</code> stops sharply at the bar's edge with a divider line, while <code>.soft</code> fades out a little way past it. <code>nil</code> restores <code>.automatic</code></li>
+                  <li><code>.automatic</code> gives each bar its standard look: <code>.hard</code> beneath the navigation bar, and the bottom toolbar's usual look</li>
+                  <li>Only the stack's navigation bar and bottom toolbar show effects. Edges without one, including a <code>TabView</code>'s tab bar, show no effect</li>
+                  <li>Edges without a style keep their bars' usual look</li>
+                  <li>Content washes toward the nearest solid <code>.background</code> color, or the default background. That background also fills the bar regions the container extends beneath</li>
+                  <li>Blurring needs Android 12 or later. Earlier versions only wash the content out</li>
+              </ul>
+          </details>
+       </td>
+    </tr>
+    <tr>
+      <td>🟠</td>
+      <td>
+          <details>
+              <summary><code>.scrollIndicators</code></summary>
+              <ul>
+                  <li>Accepted but a no-op, since Android shows no scroll indicators</li>
+              </ul>
+          </details>      
+       </td>
+    </tr>
     <tr>
       <td>🟠</td>
       <td>
@@ -2354,10 +2476,24 @@ Support levels:
       <td>🟢</td>
       <td>
           <details>
+              <summary><code>.toggleStyle</code></summary>
+              <ul>
+                  <li><code>.automatic</code></li>
+                  <li><code>.switch</code></li>
+                  <li>Custom <code>ToggleStyle</code> types, with <code>makeBody(configuration:)</code></li>
+              </ul>
+          </details>      
+       </td>
+    </tr>
+    <tr>
+      <td>🟢</td>
+      <td>
+          <details>
               <summary><code>.toolbar</code></summary>
               <ul>
                   <li><code>func toolbar(@ViewBuilder content: () -> any View) -> some View</code></li>
                   <li><code>func toolbar(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View</code></li>
+                  <li><code>func toolbar(removing defaultItemKind: ToolbarDefaultItemKind?) -> some View</code>: <code>.sidebarToggle</code> only, as a no-op</li>
               </ul>
           </details>      
        </td>
@@ -2766,6 +2902,7 @@ SwiftUI has many built-in environment keys. These keys are defined in `Environme
 - `font`
 - `horizontalSizeClass`
 - `isEnabled`
+- `isPresented` (read-only)
 - `isSearching` (read-only)
 - `layoutDirection`
 - `legibilityWeight` (read-only)
@@ -3285,6 +3422,8 @@ Collapsed sections hide their rows and footer. Changes animate only inside `with
 SwiftUI has three primary forms of navigation: `TabView`, `NavigationStack`, and modal presentations. SkipUI has implemented all three, albeit with the restrictions explained below.
 
 SkipUI's `TabView` does yet not support SwiftUI's overflow tab behavior. Adding too many tabs will just result in too many tabs rather than SwiftUI's automatic "More" tab. Similarly, `TabSections` and other features meant for top or sidebar tab placements are ignored. Otherwise, `TabView` acts as you would expect.
+
+`NavigationSplitView` shows its columns side by side when the horizontal size class is regular, and collapses them into a single stack otherwise, following window changes such as folding or resizing. As on iOS, you can override this with `.environment(\.horizontalSizeClass, ...)`. Three-column split views show all three columns at widths of 1200dp and above, and two below that. When collapsed, the columns drill down like a stack, and back returns to the previous column. Each column can own a `NavigationStack`, whose state survives collapsing and expanding. In a column without its own stack, `NavigationLink`s show their destination in the next column.
 
 In SwiftUI, you push views onto a `NavigationStack` with `NavigationLink`. `NavigationLink` has two ways to specify its destination view: embedding the view directly, or specifying a value that is mapped to a view through the `.navigationDestination` modifier, as in the following code sample:
 

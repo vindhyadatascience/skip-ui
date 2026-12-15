@@ -143,8 +143,13 @@ extension View {
     ///     against a safe area boundary, so this would cause problems. Therefore we default to `[]` and rely on ther user to specify the edges.
     public func background(_ style: any ShapeStyle, ignoresSafeAreaEdges edges: Edge.Set = []) -> any View {
         #if SKIP
+        // Scroll edge effects inside wash content toward this background
+        let view: any View = ModifiedContent(content: self, modifier: EnvironmentModifier(affectsEvaluate: false) { environment in
+            environment.set_scrollEdgeEffectBackground(style)
+            return ComposeResult.ok
+        })
         if edges.isEmpty {
-            return ModifiedContent(content: self, modifier: RenderModifier { context in
+            return ModifiedContent(content: view, modifier: RenderModifier { context in
                 if let color = style.asColor(opacity: 1.0, animationContext: context) {
                     return context.modifier.background(color)
                 } else if let brush = style.asBrush(opacity: 1.0, animationContext: context) {
@@ -154,7 +159,7 @@ extension View {
                 }
             })
         } else {
-            return background {
+            return view.background {
                 style.ignoresSafeArea(edges: edges)
             }
         }
