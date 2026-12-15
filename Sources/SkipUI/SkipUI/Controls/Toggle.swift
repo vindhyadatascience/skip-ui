@@ -87,7 +87,9 @@ public struct Toggle : View, Renderable {
             colors = SwitchDefaults.colors()
         }
         if EnvironmentValues.shared._labelsHidden {
-            PaddingLayout(padding: EdgeInsets(top: -6.0, leading: 0.0, bottom: -6.0, trailing: 0.0), context: context) { context in
+            // Accessibility belongs to the checkable Switch, not its decorative
+            // padding layout. PaddingLayout otherwise consumes the modifier.
+            PaddingLayout(padding: EdgeInsets(top: -6.0, leading: 0.0, bottom: -6.0, trailing: 0.0), context: context.content()) { _ in
                 Switch(modifier: context.modifier, checked: isOn.wrappedValue, onCheckedChange: { isOn.wrappedValue = $0 }, enabled: EnvironmentValues.shared.isEnabled, colors: colors)
             }
         } else {
