@@ -128,11 +128,14 @@ public final class ForEach : View, Renderable, LazyItemFactory {
                 var renderables = androidx.compose.runtime.key(listOf(identityNamespace, defaultTag ?? index)) {
                     indexedContent!(index).Evaluate(context: context, options: options)
                 }
-                if isLazy, !isUnrollRequired(renderables: renderables, isFirst: isFirst, context: context) {
-                    collected.add(self)
-                    break
-                } else {
+                if isLazy && isFirst && !isUnrollUndecided(renderables: renderables) {
                     isFirst = false
+                    if !isUnrollRequired(renderables: renderables) {
+                        // Leading elements that rendered nothing come back as empty lazy items
+                        collected.clear()
+                        collected.add(self)
+                        break
+                    }
                 }
                 renderables = renderables.map {
                     taggedRenderable(for: $0, defaultTag: defaultTag, identityNamespace: identityNamespace)
@@ -148,11 +151,14 @@ public final class ForEach : View, Renderable, LazyItemFactory {
                 var renderables = androidx.compose.runtime.key(listOf(identityNamespace, elementKey)) {
                     objectContent!(object).Evaluate(context: context, options: options)
                 }
-                if isLazy, !isUnrollRequired(renderables: renderables, isFirst: isFirst, context: context) {
-                    collected.add(self)
-                    break
-                } else {
+                if isLazy && isFirst && !isUnrollUndecided(renderables: renderables) {
                     isFirst = false
+                    if !isUnrollRequired(renderables: renderables) {
+                        // Leading elements that rendered nothing come back as empty lazy items
+                        collected.clear()
+                        collected.add(self)
+                        break
+                    }
                 }
                 if defaultTag != nil {
                     renderables = renderables.map {
@@ -168,11 +174,14 @@ public final class ForEach : View, Renderable, LazyItemFactory {
                 var renderables = androidx.compose.runtime.key(listOf(identityNamespace, defaultTag ?? i)) {
                     objectsBindingContent!(objectsBinding, i).Evaluate(context: context, options: options)
                 }
-                if isLazy, !isUnrollRequired(renderables: renderables, isFirst: isFirst, context: context) {
-                    collected.add(self)
-                    break
-                } else {
+                if isLazy && isFirst && !isUnrollUndecided(renderables: renderables) {
                     isFirst = false
+                    if !isUnrollRequired(renderables: renderables) {
+                        // Leading elements that rendered nothing come back as empty lazy items
+                        collected.clear()
+                        collected.add(self)
+                        break
+                    }
                 }
                 if defaultTag != nil {
                     renderables = renderables.map {
@@ -241,20 +250,19 @@ public final class ForEach : View, Renderable, LazyItemFactory {
         return nil
     }
 
-    @Composable private func isUnrollRequired(renderables: kotlin.collections.List<Renderable>, isFirst: Bool, context: ComposeContext) -> Bool {
-        // If we're past the first view where we make the unroll decision, we must be unrolling
-        guard isFirst else {
-            return true
-        }
+    /// An element that renders nothing cannot tell us whether the body produces one row per element, so the
+    /// decision waits for the next element. Deciding to unroll here would cost a hidden first row its lazy
+    /// rendering and its `onDelete` / `onMove` actions.
+    private func isUnrollUndecided(renderables: kotlin.collections.List<Renderable>) -> Bool {
+        return renderables.isEmpty() || (renderables.size == 1 && renderables[0].isSwiftUIEmptyView)
+    }
+
+    private func isUnrollRequired(renderables: kotlin.collections.List<Renderable>) -> Bool {
         // We have to unroll if the ForEach body contains multiple views. We also unroll if this is
         // e.g. a ForEach of Sections which each append lazy items. A DisclosureGroup can also
         // append lazy child items when expanded, even when it is currently collapsed to one row.
         let firstRenderable = renderables.firstOrNull()
-        // An empty first result cannot establish the one-row-per-element contract.
-        // Later iterations may contain sections whose headers and children must
-        // become separate lazy items, so use the unrolled path in this case too.
-        return renderables.size != 1
-            || firstRenderable?.isSwiftUIEmptyView == true
+        return renderables.size > 1
             || (firstRenderable as? LazyItemFactory)?.shouldProduceLazyItems() == true
             || firstRenderable?.strip() is DisclosureGroup
     }

@@ -46,6 +46,14 @@ None dropped. Upstream PRs #490, #615, #605, #556 are still open upstream and st
   also consumes the down on the Initial pass, and PR #4's unconditional return stopped nested drags from starting.
 - b76cc01: `ForEachEmptyRangeComposeTests` covers PR #4's ForEach fix. The transpiled Kotlin read `indexRange().first`, which is the
   start bound of an empty `IntRange`.
+- ForEach unroll narrowing (review follow-up to PR #4): an element whose result is empty (no renderables, or a single
+  `EmptyView`) no longer decides to unroll. The decision moves to the next element; once a later element renders a
+  single plain row, the loop is again one lazy item factory, so a List ForEach whose first row is hidden keeps lazy
+  rendering and its `onDelete` / `onMove` actions. A loop whose every element is empty still unrolls to nothing.
+  `ForEachHiddenFirstRowComposeTests` covers index-range and collection loops and a 500-row List; all three fail on 6e94857.
+  Tested with skip 1.9.26-vds.1 (5f55d99) and skip-lib 1.4.5-vds.3, skip-foundation 1.5.0-vds.1, skip-unit 1.7.2-vds.5,
+  skip-model 1.9.0-vds.1: JUnit 720 tests, 0 failed, 36 skipped; zero Skip warnings. The one XCTest failure,
+  `LayoutTests.testDrawTextDefaultFont` (macOS font pixels), fails the same way on 6e94857.
 
 ## Port to upstream 1.67.0 (from 1.66.2-vds.15, commit 40d63ca)
 
