@@ -90,7 +90,11 @@ public struct Section : View {
 
     #if SKIP
     @Composable override func Evaluate(context: ComposeContext, options: Int) -> kotlin.collections.List<Renderable> {
-        let isLazy = EvaluateOptions(options).lazyItemLevel != nil
+        let evaluateOptions = EvaluateOptions(options)
+        if evaluateOptions.isKeepSections {
+            return listOf(MenuSectionRenderable(header: header, content: content, isExpanded: isExpanded))
+        }
+        let isLazy = evaluateOptions.lazyItemLevel != nil
         var renderables: kotlin.collections.MutableList<Renderable> = mutableListOf()
         let headerRenderables = header?.Evaluate(context: context, options: 0)
         if isLazy {
@@ -119,6 +123,23 @@ public struct Section : View {
     }
     #endif
 }
+
+#if SKIP
+/// Preserved `Section` node returned when `EvaluateOptions.isKeepSections` is set, so `Menu`
+/// renders section titles as non-clickable headings with dividers between sections (`RNABrowser-snyn5`).
+struct MenuSectionRenderable : Renderable {
+    let header: ComposeBuilder?
+    let content: ComposeBuilder
+    let isExpanded: Binding<Bool>?
+
+    @Composable override func Render(context: ComposeContext) {
+        header?.Compose(context: context)
+        if isExpanded?.wrappedValue != false {
+            content.Compose(context: context)
+        }
+    }
+}
+#endif
 
 extension View {
     @available(*, unavailable)

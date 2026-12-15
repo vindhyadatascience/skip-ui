@@ -5,6 +5,7 @@
 struct EvaluateOptions {
     private static let keepForEach = 1 << 0
     private static let keepNonModified = 1 << 1
+    private static let keepSections = 1 << 2
     // We use values < 1000 for bitwise options and add 1000 per lazy item level (+ 1)
     private static let lazyItemLevels = 1000
 
@@ -12,10 +13,11 @@ struct EvaluateOptions {
         self.value = value
     }
 
-    init(isKeepForEach: Bool = false, isKeepNonModified: Bool = false, lazyItemLevel: Int? = nil) {
+    init(isKeepForEach: Bool = false, isKeepNonModified: Bool = false, isKeepSections: Bool = false, lazyItemLevel: Int? = nil) {
         var options = EvaluateOptions(0)
         options.isKeepForEach = isKeepForEach
         options.isKeepNonModified = isKeepNonModified
+        options.isKeepSections = isKeepSections
         options.lazyItemLevel = lazyItemLevel
         self = options
     }
@@ -50,6 +52,21 @@ struct EvaluateOptions {
                 value = value | Self.keepNonModified
             } else {
                 value = value & ~Self.keepNonModified
+            }
+        }
+    }
+
+    /// Option to preserve `Section` structure (header + content) for non-lazy containers such as
+    /// `Menu` / `ContextMenu` (`RNABrowser-snyn5`).
+    var isKeepSections: Bool {
+        get {
+            return (value % Self.lazyItemLevels) & Self.keepSections == Self.keepSections
+        }
+        set {
+            if newValue {
+                value = value | Self.keepSections
+            } else {
+                value = value & ~Self.keepSections
             }
         }
     }

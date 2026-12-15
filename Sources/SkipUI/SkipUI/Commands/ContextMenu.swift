@@ -50,7 +50,7 @@ class ContextMenuModifier: RenderModifier {
     let dragHandoff = remember { ContextMenuDragHandoff() }
     dragHandoff.dragWillStart = { isMenuExpanded.value = false }
     let contentContext = context.content()
-    let primaryMenuItems = menuItems.Evaluate(context: contentContext, options: 0).filter { !$0.isSwiftUIEmptyView }
+    let primaryMenuItems = menuItems.Evaluate(context: contentContext, options: EvaluateOptions(isKeepSections: true).value).filter { !$0.isSwiftUIEmptyView }
     let isContextMenuEnabled = EnvironmentValues.shared.isEnabled && EnvironmentValues.shared._isHitTestingEnabled && primaryMenuItems.size > 0
     let replaceMenu: (Menu?) -> Void = { menu in
         coroutineScope.launch {
@@ -150,7 +150,7 @@ class ContextMenuModifier: RenderModifier {
                     $0.set_placement(placement)
                     return ComposeResult.ok
                 } in: {
-                    let renderables = nestedMenu.value?.content.Evaluate(context: contentContext, options: 0) ?? primaryMenuItems
+                    let renderables = nestedMenu.value?.content.Evaluate(context: contentContext, options: EvaluateOptions(isKeepSections: true).value) ?? primaryMenuItems
                     Menu.RenderDropdownMenuItems(for: renderables, context: contentContext, replaceMenu: replaceMenu)
                 }
             }

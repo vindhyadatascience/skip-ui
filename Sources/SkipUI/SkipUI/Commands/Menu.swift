@@ -4,6 +4,7 @@ import Foundation
 #if SKIP
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.ContentAlpha
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
@@ -17,6 +18,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 #endif
@@ -149,7 +153,7 @@ public final class Menu : View, Renderable {
                 $0.set_placement(placement)
                 return ComposeResult.ok
             } in: {
-                let renderables = (nestedMenu.value?.content ?? content).Evaluate(context: context, options: 0)
+                let renderables = (nestedMenu.value?.content ?? content).Evaluate(context: context, options: EvaluateOptions(isKeepSections: true).value)
                 Self.RenderDropdownMenuItems(for: renderables, context: context, replaceMenu: replaceMenu)
             }
         }
@@ -160,8 +164,8 @@ public final class Menu : View, Renderable {
     ///   one, so each item reserves a check-mark slot. VDS: a Menu or context menu is not a
     ///   selection, even though `ForEach` tags every item it builds with its id; reading those
     ///   implicit tags gave each item an empty leading slot that indented and truncated its title.
-    @Composable static func RenderDropdownMenuItems(for renderables: kotlin.collections.List<Renderable>, selection: Hashable? = nil, isSelectionMenu: Bool = false, context: ComposeContext, replaceMenu: (Menu?) -> Void) {
-        for renderable in renderables {
+    @Composable static func RenderDropdownMenuItems(for renderables: kotlin.collections.List<Renderable>, selection: Hashable? = nil, isSelectionMenu: Bool = false, isDisabledSection: Bool = false, context: ComposeContext, replaceMenu: (Menu?) -> Void) {
+        for (index, renderable) in renderables.withIndex() {
             var stripped = renderable.strip()
             if let shareLink = stripped as? ShareLink {
                 shareLink.ComposeAction()
@@ -175,7 +179,7 @@ public final class Menu : View, Renderable {
             // resulting Compose `DropdownMenuItem` carries the same test tag
             // and content description a regular Button would.
             let itemModifier = accessibilityModifier(for: renderable, context: context)
-            let isItemEnabled = !isDisabled(renderable)
+            let isItemEnabled = !isDisabledSection && !isDisabled(renderable)
             if let button = stripped as? Button {
                 let isSelected: Bool?
                 if isSelectionMenu, let tagModifier = TagModifier.on(content: renderable, role: .tag) {
@@ -194,13 +198,30 @@ public final class Menu : View, Renderable {
                 }
             } else if let text = stripped as? Text {
                 DropdownMenuItem(text: { text.Render(context: context) }, onClick: {}, modifier: itemModifier, enabled: false)
-            } else if let section = stripped as? Section {
+            } else if let section = stripped as? MenuSectionRenderable {
+                // VDS (RNABrowser-snyn5): render Menu Section titles as non-clickable Material
+                // labelSmall headers rather than disabled DropdownMenuItems, with dividers only
+                // between sections.
                 if let header = section.header {
-                    DropdownMenuItem(text: { header.Compose(context: context) }, onClick: {}, modifier: itemModifier, enabled: false)
+                    let headerColor = Color(colorImpl: { MaterialTheme.colorScheme.onSurfaceVariant })
+                    let headerFont = Font(fontImpl: { MaterialTheme.typography.labelSmall })
+                    Box(modifier: itemModifier.padding(horizontal: 12.dp, vertical: 6.dp).semantics(mergeDescendants: true) { heading() }) {
+                        EnvironmentValues.shared.setValues {
+                            $0.set_foregroundStyle(headerColor)
+                            $0.setfont(headerFont)
+                            return ComposeResult.ok
+                        } in: {
+                            header.Compose(context: context.content())
+                        }
+                    }
                 }
-                let sectionRenderables = section.content.Evaluate(context: context, options: 0)
-                RenderDropdownMenuItems(for: sectionRenderables, selection: selection, isSelectionMenu: isSelectionMenu, context: context, replaceMenu: replaceMenu)
-                Divider().Compose(context: context)
+                if section.isExpanded?.wrappedValue != false {
+                    let sectionRenderables = section.content.Evaluate(context: context, options: EvaluateOptions(isKeepSections: true).value)
+                    RenderDropdownMenuItems(for: sectionRenderables, selection: selection, isSelectionMenu: isSelectionMenu, isDisabledSection: !isItemEnabled, context: context, replaceMenu: replaceMenu)
+                }
+                if index < renderables.size - 1 {
+                    Divider().Compose(context: context)
+                }
             } else if let menu = stripped as? Menu {
                 if let button = menu.label.Evaluate(context: context, options: 0).firstOrNull()?.strip() as? Button {
                     RenderDropdownMenuItem(for: button.label, context: context, modifier: itemModifier) {

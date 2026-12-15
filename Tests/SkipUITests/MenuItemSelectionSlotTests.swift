@@ -11,6 +11,8 @@ final class MenuItemSelectionSlotTests: SkipUITestCase {
     func testProbesBuildOnEveryPlatform() {
         _ = ForEachMenuProbe()
         _ = ForEachPickerProbe()
+        _ = SectionedMenuProbe()
+        _ = SegmentedCapsulePickerProbe()
     }
 }
 
@@ -38,5 +40,34 @@ struct ForEachPickerProbe: View {
             }
         }
         .pickerStyle(.menu)
+    }
+}
+
+/// A Menu with Sections whose headers must render as non-clickable headings (RNABrowser-snyn5).
+struct SectionedMenuProbe: View {
+    var body: some View {
+        Menu("Analyses") {
+            Section("Cohort overview") {
+                Button("Summary") {}
+            }
+            Section("Gene analyses") {
+                Button("Expression") {}
+            }
+        }
+    }
+}
+
+/// A narrow segmented Picker with a long label that must stay uniform height and single-line
+/// inside its capsule (RNABrowser-kjnmj).
+struct SegmentedCapsulePickerProbe: View {
+    @State private var choice = "A"
+
+    var body: some View {
+        Picker("Source", selection: $choice) {
+            Text("Short").tag("A")
+            Text("Very Long Segment Title").tag("B")
+        }
+        .pickerStyle(.segmented)
+        .frame(width: 220)
     }
 }

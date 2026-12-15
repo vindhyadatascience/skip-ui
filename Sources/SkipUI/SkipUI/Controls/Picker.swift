@@ -6,8 +6,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.ContentAlpha
@@ -27,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -174,7 +178,11 @@ public final class Picker<SelectionValue> : View, Renderable {
 
         let contentContext = context.content()
         let updateOptions = EnvironmentValues.shared._material3SegmentedButton
-        SingleChoiceSegmentedButtonRow(modifier: Modifier.fillWidth().then(context.modifier)) {
+        // VDS (RNABrowser-kjnmj): size all segments uniformly to the tallest segment via
+        // IntrinsicSize.Max + fillMaxHeight, clip each segment to its capsule shape, and
+        // default segment labels to one line with scale-down so labels do not break out of
+        // the capsule border.
+        SingleChoiceSegmentedButtonRow(modifier: Modifier.fillWidth().height(IntrinsicSize.Max).then(context.modifier)) {
             if let tagged {
                 for (index, taggedRenderable) in tagged.withIndex() {
                     let isSelected = index == selectedIndex
@@ -186,15 +194,27 @@ public final class Picker<SelectionValue> : View, Renderable {
                     let borderColor = isSelected ? (isEnabled ? colors.activeBorderColor : colors.disabledActiveBorderColor) : (isEnabled ? colors.inactiveBorderColor : colors.disabledInactiveBorderColor)
                     let border = SegmentedButtonDefaults.borderStroke(borderColor)
                     let icon: @Composable () -> Void = { SegmentedButtonDefaults.Icon(isSelected) }
-                    var options = Material3SegmentedButtonOptions(index: index, count: tagged.size, selected: isSelected, onClick: onClick, modifier: Modifier, enabled: isEnabled, shape: shape, colors: colors, border: border, icon: icon)
+                    var options = Material3SegmentedButtonOptions(index: index, count: tagged.size, selected: isSelected, onClick: onClick, modifier: Modifier.fillMaxHeight().clip(shape), enabled: isEnabled, shape: shape, colors: colors, border: border, icon: icon)
                     if let updateOptions {
                         options = updateOptions(options)
                     }
                     SegmentedButton(selected: options.selected, onClick: options.onClick, modifier: options.modifier, enabled: options.enabled, shape: options.shape, colors: options.colors, border: options.border, icon: options.icon) {
-                        if let label = taggedRenderable.strip() as? Label {
-                            label.RenderTitle(context: contentContext)
-                        } else {
-                            taggedRenderable.Render(context: contentContext)
+                        EnvironmentValues.shared.setValues {
+                            if $0.lineLimit == nil {
+                                $0.setlineLimit(1)
+                            }
+                            if $0._textEnvironment.minimumScaleFactor == nil {
+                                var textEnv = $0._textEnvironment
+                                textEnv.minimumScaleFactor = 0.75
+                                $0.set_textEnvironment(textEnv)
+                            }
+                            return ComposeResult.ok
+                        } in: {
+                            if let label = taggedRenderable.strip() as? Label {
+                                label.RenderTitle(context: contentContext)
+                            } else {
+                                taggedRenderable.Render(context: contentContext)
+                            }
                         }
                     }
                 }
