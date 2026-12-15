@@ -4,6 +4,49 @@ Vindhya Data Science's patches on top of upstream [skiptools/skip-ui](https://gi
 Each port is a branch `vds/<upstream-version>` that MERGES the upstream tag into the previous vds line, so every
 earlier patch stays reviewable. Releases are prereleases `<upstream>-vds.N` (never `+vds.N`).
 
+## Port to upstream 1.68.1 (from 1.67.0-vds.3, commit d7ec552)
+
+Merge commit: "Merge upstream skip-ui 1.68.1 into VDS 1.67.0-vds.3" (upstream 1.67.1, 1.67.2 and 1.68.0 come in with it).
+Upstream brings ScrollGeometry/onScrollGeometryChange, scroll edge effects, ToggleStyle/ButtonStyle protocols,
+NavigationSplitView on the Material 3 list-detail scaffold, dialog saved-state holders and the predictive-back sheet fix.
+`origin/vds/1.67.1` is plain upstream 1.67.1 with no VDS patches, and draft fork PR #3 (`rebase/1.67.1`) is superseded
+by this branch; neither was used.
+
+Minimum sibling versions in 1.68.1's Package.swift are unchanged from 1.67.0: skip 1.9.6, skip-model 1.7.7,
+skip-foundation 1.4.9 (skip-lib and skip-unit are not direct dependencies). The skip 1.9.24-vds.3 tool builds and tests it;
+skip 1.9.26 is not required.
+
+### Conflicts and resolutions
+
+| File | Resolution |
+| --- | --- |
+| `Controls/DatePicker.swift` | Our narrow-window calendar layout (`isCalendar`, horizontal scroll under 360dp) now sits inside upstream's `rememberSaveableStateHolder` provider. |
+| `Controls/Toggle.swift` | Our keyboard shortcut registers before upstream's custom-`ToggleStyle` branch, so it works for both. |
+| `Layout/Presentation.swift` | Took our side, then added upstream's two `contentState.SaveableStateProvider` wrappers (sheet, confirmation dialog). Keeps #615's Configuration size class and our scrim tap-dismiss. |
+| `Containers/ScrollPosition.swift` | Both: our `register`/`holds` next to upstream's `geometry` and Fenwick-tree measurement on each driver. |
+| `Containers/ScrollView.swift` | Our registering `register(_:_:)` plus upstream's `set_scrollEdgeEffects(nil)`. `ScrollViewReader` keeps our pending-request logic, now in a `remember`ed proxy that holds both states through `WeakReference`, which is upstream bd024e8's fix for Skip Fuse retaining the layout. |
+| `Containers/List.swift`, `LazyVGrid.swift` | Chained our `listKeyboardNavigation` / section counters with upstream's `scrollEdgeEffects` modifier. |
+| `Containers/Navigation.swift` | Kept our per-stack link debounce (`permitLinkNavigation`) and added upstream's `navigateInSplitView` forwarding after it. The static `NavigationLink.lastNavigationTime` stays removed. |
+| `Tests/XCSnapshotTestCase.swift` | Took upstream (`nativePaint`). |
+
+### Patches
+
+All non-merge patches of `1.67.0..1.67.0-vds.3` are carried by the merge (no patches after the tag on `origin/vds/1.67.0`).
+None dropped. Upstream PRs #490, #615, #605, #556 are still open upstream and stay carried.
+
+### New on this line
+
+- 80d59fa: Skip transpiler warnings from the upstream 1.68 code fixed at source. `contentSize` and `contentInsets` declare
+  `MutableState` types. Toggle.swift's file-private copy of `bridgedEnvironmentSupports` is gone; the identical Button.swift
+  copy is module-internal and serves both styles.
+- Fork PR #4 (`fix/drag-cancel-foreach-toggle-nav-insets`, 4 commits) merged after review. None of it is in upstream 1.67.1–1.68.1.
+  Its ForEach empty-range hunk is the same code as open upstream PR #651. Navigation's conflict with upstream f764c42
+  (`preservesEdgesDuringScale`) was resolved by keeping both.
+- 6e5dd40: narrows PR #4's drag-detector early return to a consumed secondary press. A parent `DragGesture(minimumDistance: 0)`
+  also consumes the down on the Initial pass, and PR #4's unconditional return stopped nested drags from starting.
+- b76cc01: `ForEachEmptyRangeComposeTests` covers PR #4's ForEach fix. The transpiled Kotlin read `indexRange().first`, which is the
+  start bound of an empty `IntRange`.
+
 ## Port to upstream 1.67.0 (from 1.66.2-vds.15, commit 40d63ca)
 
 Merge commit: "Merge upstream skip-ui 1.67.0 into VDS 1.66.2-vds.15". Upstream 1.67.0 rewrote programmatic scrolling
