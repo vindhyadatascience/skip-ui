@@ -11,6 +11,7 @@ import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 #endif
 
 // SKIP @bridge
@@ -85,13 +86,17 @@ public struct Toggle : View, Renderable {
             colors = SwitchDefaults.colors()
         }
         if EnvironmentValues.shared._labelsHidden {
-            PaddingLayout(padding: EdgeInsets(top: -6.0, leading: 0.0, bottom: -6.0, trailing: 0.0), context: context) { context in
+            // Accessibility belongs to the checkable Switch, not its decorative
+            // padding layout. PaddingLayout otherwise consumes the modifier.
+            PaddingLayout(padding: EdgeInsets(top: -6.0, leading: 0.0, bottom: -6.0, trailing: 0.0), context: context.content()) { _ in
                 Switch(modifier: context.modifier, checked: isOn.wrappedValue, onCheckedChange: { isOn.wrappedValue = $0 }, enabled: EnvironmentValues.shared.isEnabled, colors: colors)
             }
         } else {
             let contentContext = context.content()
             ComposeContainer(modifier: context.modifier, fillWidth: true) { modifier in
-                Row(modifier: modifier, verticalAlignment: androidx.compose.ui.Alignment.CenterVertically) {
+                // Merge the label text into the switch node so TalkBack announces both.
+                let rowModifier = modifier.semantics(mergeDescendants: true) { }
+                Row(modifier: rowModifier, verticalAlignment: androidx.compose.ui.Alignment.CenterVertically) {
                     Box(modifier: Modifier.weight(Float(1.0))) {
                         label.Compose(context: contentContext)
                     }
@@ -348,16 +353,6 @@ final class BridgedToggleStyle : ToggleStyle {
     private func bridgedConfiguration(for configuration: ToggleStyleConfiguration, environmentSupports: [String: EnvironmentSupport]) -> ToggleStyleBridgedConfiguration {
         return ToggleStyleBridgedConfiguration(label: configuration.label, getIsOn: { configuration.isOn }, setIsOn: { configuration.isOn = $0 }, environmentSupports: environmentSupports)
     }
-}
-
-@Composable private func bridgedEnvironmentSupports(forKeys keys: [String]) -> [String: EnvironmentSupport] {
-    var environmentSupports: [String: EnvironmentSupport] = [:]
-    for key in keys {
-        if let environmentSupport = EnvironmentValues.shared.bridged(key: key) {
-            environmentSupports[key] = environmentSupport
-        }
-    }
-    return environmentSupports
 }
 #endif
 #endif

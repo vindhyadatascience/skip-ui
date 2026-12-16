@@ -341,7 +341,7 @@ final class ScrollViewDriver: ScrollDriver {
     /// finding the view at an anchor leave clear.
     var insets: (start: Float, end: Float) = (start: Float(0.0), end: Float(0.0))
     /// The content's size, including its padding.
-    let contentSize = mutableStateOf(IntSize.Zero)
+    let contentSize: MutableState<IntSize> = mutableStateOf(IntSize.Zero)
 
     init(state: ScrollState, isVertical: Bool, density: Float) {
         self.state = state
@@ -451,7 +451,7 @@ final class LazyScrollDriver: ScrollDriver {
     let density: Float
     /// The space at the top and bottom of the content that bars cover, in points, which aligning a view leaves clear.
     /// It is part of the content, as a list's header and footer items are.
-    let contentInsets = mutableStateOf(EdgeInsets())
+    let contentInsets: MutableState<EdgeInsets> = mutableStateOf(EdgeInsets())
     /// Whether this is a `List`, whose container is its full size on iOS. A lazy stack or grid scrolls as a `ScrollView`,
     /// whose container leaves out its insets.
     let isList: Bool

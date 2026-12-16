@@ -582,6 +582,7 @@ public struct ButtonStyleBridgedConfiguration {
     }
 }
 
+// SKIP NOWARN
 extension View {
     public func buttonStyle(_ style: any PrimitiveButtonStyle) -> any View {
         #if SKIP
@@ -772,7 +773,8 @@ final class BridgedPrimitiveButtonStyle : PrimitiveButtonStyle {
     }
 }
 
-@Composable private func bridgedEnvironmentSupports(forKeys keys: [String]) -> [String: EnvironmentSupport] {
+/// The bridged environment values for the given keys at the current composition position, shared by the button and toggle styles.
+@Composable func bridgedEnvironmentSupports(forKeys keys: [String]) -> [String: EnvironmentSupport] {
     var environmentSupports: [String: EnvironmentSupport] = [:]
     for key in keys {
         if let environmentSupport = EnvironmentValues.shared.bridged(key: key) {
