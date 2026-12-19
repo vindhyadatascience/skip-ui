@@ -198,7 +198,7 @@ public struct ToggleStyleConfiguration {
     }
 }
 
-public struct DefaultToggleStyle : ToggleStyle {
+public struct DefaultToggleStyle : ToggleStyle, Equatable {
     public init() {
     }
 
@@ -207,7 +207,7 @@ public struct DefaultToggleStyle : ToggleStyle {
     }
 }
 
-public struct SwitchToggleStyle : ToggleStyle {
+public struct SwitchToggleStyle : ToggleStyle, Equatable {
     public init() {
     }
 
@@ -289,20 +289,32 @@ extension View {
 
 #if SKIP
 /// A toggle style set in the environment, along with the style that it overrides.
-final class StackedToggleStyle {
+final class StackedToggleStyle : Equatable {
     let style: Any
     let parent: StackedToggleStyle?
-    let source: ToggleStyleModifier
+    let source: ToggleStyleModifier?
 
-    init(style: Any, parent: StackedToggleStyle?, source: ToggleStyleModifier) {
+    init(style: Any, parent: StackedToggleStyle?, source: ToggleStyleModifier?) {
         self.style = style
         self.parent = parent
         self.source = source
     }
 
+    /// Whether the given style is a built-in style, which renders natively rather than through `makeBody`.
+    static func isBuiltin(_ style: Any) -> Bool {
+        return style is DefaultToggleStyle || style is SwitchToggleStyle
+    }
+
     /// Whether this is a built-in style, which renders natively rather than through `makeBody`.
     var isBuiltin: Bool {
-        return style is DefaultToggleStyle || style is SwitchToggleStyle
+        return Self.isBuiltin(style)
+    }
+
+    static func == (lhs: StackedToggleStyle, rhs: StackedToggleStyle) -> Bool {
+        if lhs.isBuiltin && rhs.isBuiltin {
+            return lhs.style == rhs.style
+        }
+        return lhs === rhs
     }
 }
 
@@ -313,10 +325,15 @@ final class ToggleStyleModifier: EnvironmentModifier {
         self.style = style
         super.init()
         self.action = { environment in
-            let parent = environment._toggleStyleToStackOn()
-            // Re-applying this modifier within its own scope must not make the style its own parent
-            if parent?.source !== self {
-                environment.set_toggleStyle(StackedToggleStyle(style: style, parent: parent, source: self))
+            if StackedToggleStyle.isBuiltin(style) {
+                // Built-in styles render natively and never delegate to a parent style, so they compare equal across passes.
+                environment.set_toggleStyle(StackedToggleStyle(style: style, parent: nil, source: nil))
+            } else {
+                let parent = environment._toggleStyleToStackOn()
+                // Re-applying this modifier within its own scope must not make the style its own parent
+                if parent?.source !== self {
+                    environment.set_toggleStyle(StackedToggleStyle(style: style, parent: parent, source: self))
+                }
             }
             return ComposeResult.ok
         }

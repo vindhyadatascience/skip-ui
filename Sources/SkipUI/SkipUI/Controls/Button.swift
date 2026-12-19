@@ -444,7 +444,7 @@ public protocol PrimitiveButtonStyle {
     #endif
 }
 
-public struct DefaultButtonStyle : PrimitiveButtonStyle {
+public struct DefaultButtonStyle : PrimitiveButtonStyle, Equatable {
     public init() {
     }
 
@@ -453,7 +453,7 @@ public struct DefaultButtonStyle : PrimitiveButtonStyle {
     }
 }
 
-public struct PlainButtonStyle : PrimitiveButtonStyle {
+public struct PlainButtonStyle : PrimitiveButtonStyle, Equatable {
     public init() {
     }
 
@@ -462,7 +462,7 @@ public struct PlainButtonStyle : PrimitiveButtonStyle {
     }
 }
 
-public struct BorderlessButtonStyle : PrimitiveButtonStyle {
+public struct BorderlessButtonStyle : PrimitiveButtonStyle, Equatable {
     public init() {
     }
 
@@ -471,7 +471,7 @@ public struct BorderlessButtonStyle : PrimitiveButtonStyle {
     }
 }
 
-public struct BorderedButtonStyle : PrimitiveButtonStyle {
+public struct BorderedButtonStyle : PrimitiveButtonStyle, Equatable {
     public init() {
     }
 
@@ -480,7 +480,7 @@ public struct BorderedButtonStyle : PrimitiveButtonStyle {
     }
 }
 
-public struct BorderedProminentButtonStyle : PrimitiveButtonStyle {
+public struct BorderedProminentButtonStyle : PrimitiveButtonStyle, Equatable {
     public init() {
     }
 
@@ -489,7 +489,7 @@ public struct BorderedProminentButtonStyle : PrimitiveButtonStyle {
     }
 }
 
-public struct M3TextButtonStyle : PrimitiveButtonStyle {
+public struct M3TextButtonStyle : PrimitiveButtonStyle, Equatable {
     public init() {
     }
 
@@ -681,20 +681,32 @@ extension View {
 
 #if SKIP
 /// A button style set in the environment, along with the style that it overrides.
-final class StackedButtonStyle {
+final class StackedButtonStyle : Equatable {
     let style: Any
     let parent: StackedButtonStyle?
-    let source: ButtonStyleModifier
+    let source: ButtonStyleModifier?
 
-    init(style: Any, parent: StackedButtonStyle?, source: ButtonStyleModifier) {
+    init(style: Any, parent: StackedButtonStyle?, source: ButtonStyleModifier?) {
         self.style = style
         self.parent = parent
         self.source = source
     }
 
+    /// Whether the given style is a built-in style, which renders natively rather than through `makeBody`.
+    static func isBuiltin(_ style: Any) -> Bool {
+        return style is DefaultButtonStyle || style is PlainButtonStyle || style is BorderlessButtonStyle || style is BorderedButtonStyle || style is BorderedProminentButtonStyle || style is M3TextButtonStyle
+    }
+
     /// Whether this is a built-in style, which renders natively rather than through `makeBody`.
     var isBuiltin: Bool {
-        return style is DefaultButtonStyle || style is PlainButtonStyle || style is BorderlessButtonStyle || style is BorderedButtonStyle || style is BorderedProminentButtonStyle || style is M3TextButtonStyle
+        return Self.isBuiltin(style)
+    }
+
+    static func == (lhs: StackedButtonStyle, rhs: StackedButtonStyle) -> Bool {
+        if lhs.isBuiltin && rhs.isBuiltin {
+            return lhs.style == rhs.style
+        }
+        return lhs === rhs
     }
 }
 
@@ -705,10 +717,15 @@ final class ButtonStyleModifier: EnvironmentModifier {
         self.style = style
         super.init()
         self.action = { environment in
-            let parent = environment._buttonStyleToStackOn()
-            // Re-applying this modifier within its own scope must not make the style its own parent
-            if parent?.source !== self {
-                environment.set_buttonStyle(StackedButtonStyle(style: style, parent: parent, source: self))
+            if StackedButtonStyle.isBuiltin(style) {
+                // Built-in styles render natively and never delegate to a parent style, so they compare equal across passes.
+                environment.set_buttonStyle(StackedButtonStyle(style: style, parent: nil, source: nil))
+            } else {
+                let parent = environment._buttonStyleToStackOn()
+                // Re-applying this modifier within its own scope must not make the style its own parent
+                if parent?.source !== self {
+                    environment.set_buttonStyle(StackedButtonStyle(style: style, parent: parent, source: self))
+                }
             }
             return ComposeResult.ok
         }

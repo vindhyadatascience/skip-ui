@@ -54,6 +54,23 @@ None dropped. Upstream PRs #490, #615, #605, #556 are still open upstream and st
   Tested with skip 1.9.26-vds.1 (5f55d99) and skip-lib 1.4.5-vds.3, skip-foundation 1.5.0-vds.1, skip-unit 1.7.2-vds.5,
   skip-model 1.9.0-vds.1: JUnit 720 tests, 0 failed, 36 skipped; zero Skip warnings. The one XCTest failure,
   `LayoutTests.testDrawTextDefaultFont` (macOS font pixels), fails the same way on 6e94857.
+- Returning-environment self-subscription and built-in style stability (`RNABrowser-asce0`):
+  - `EnvironmentValues.builtinValue` and `EnvironmentValues.get(key:)` now read through `ReadBridgedEnvironmentValue`,
+    matching `bridged(key:)` and `stackedBuiltinValue(key:)`. Previously `Button.shouldRenderListItem` and
+    `NavigationLink.shouldRenderListItem` read `_buttonStyle` via `compositionLocal.current` inside
+    `ButtonStyleModifier.shouldRenderListItem`'s `setValuesWithReturn`, subscribing `List.RenderItemContent` to its own
+    freshly allocated `StackedButtonStyle` and spinning at 60 fps for any top-level `Button(...).buttonStyle(...)` or
+    `NavigationLink(...).buttonStyle(...)` inside a `List`.
+  - Built-in button styles (`DefaultButtonStyle`, `PlainButtonStyle`, `BorderlessButtonStyle`, `BorderedButtonStyle`,
+    `BorderedProminentButtonStyle`, `M3TextButtonStyle`), built-in toggle styles (`DefaultToggleStyle`,
+    `SwitchToggleStyle`), `StackedButtonStyle`, and `StackedToggleStyle` now conform to `Equatable` (built-in styles
+    never delegate to a parent style and compare structurally equal, preventing parent recompositions from invalidating
+    descendant buttons/toggles; custom styles keep reference equality and `parent?.source !== self` re-entry guards).
+  - `Image.RenderSymbolImage` now memoizes `symbolToImageVector` with `remember(url, name, symbolInfo.size, tintColor, fitToBounds)`
+    and drops the unused per-path `pathParser.toPath().getBounds()` call inside `pathBuilder`.
+  - Five Compose regression tests added in `RenderingRegressionTests.kt` (4/4 negative-control failures verified on `13b7bd5b`;
+    full JUnit/Robolectric suite with `skip 1.9.26-vds.1` and VDS runtime forks: 727 tests, 0 failed, 0 errors, 36 skipped;
+    zero Skip warnings in modified files).
 
 ## Port to upstream 1.67.0 (from 1.66.2-vds.15, commit 40d63ca)
 

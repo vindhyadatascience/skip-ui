@@ -352,6 +352,145 @@ class RenderingRegressionTests {
         assertEquals("Row content must only be laid out when the row is placed", 0, placementsForAlignment)
     }
 
+    /** A List row Button with .buttonStyle(.plain) must not self-invalidate List.RenderItemContent every frame. */
+    @Test fun listButtonWithPlainButtonStyleSettlesWithoutSelfInvalidating() {
+        val compositions = mutableMapOf<Int, Int>()
+        rule.setContent {
+            Box(Modifier.size(200.dp)) {
+                List(content = {
+                    ForEach(0 until 3) { index ->
+                        Button(action = {}, label = {
+                            LazyRowCompositionProbe(index, compositions)
+                        }).buttonStyle(PlainButtonStyle.plain)
+                    }
+                }).Compose()
+            }
+        }
+        rule.waitForIdle()
+        for (index in 0 until 3) {
+            val count = compositions[index] ?: 0
+            assertTrue("Plain-styled List button row $index must render once and settle, got $count", count in 1..4)
+        }
+    }
+
+    /** Even a non-Equatable custom ButtonStyle on a List row must settle cleanly during shouldRenderListItem. */
+    @Test fun listButtonWithCustomButtonStyleSettlesWithoutSelfInvalidating() {
+        val compositions = mutableMapOf<Int, Int>()
+        rule.setContent {
+            Box(Modifier.size(200.dp)) {
+                List(content = {
+                    ForEach(0 until 2) { index ->
+                        Button(action = {}, label = {
+                            LazyRowCompositionProbe(index, compositions)
+                        }).buttonStyle(FreshCustomButtonStyle())
+                    }
+                }).Compose()
+            }
+        }
+        rule.waitForIdle()
+        for (index in 0 until 2) {
+            val count = compositions[index] ?: 0
+            assertTrue("Custom-styled List button row $index must settle instead of spinning, got $count", count in 1..4)
+        }
+    }
+
+    /** A List row NavigationLink with .buttonStyle(.plain) must also settle without self-invalidating. */
+    @Test fun listNavigationLinkWithPlainButtonStyleSettlesWithoutSelfInvalidating() {
+        val compositions = mutableMapOf<Int, Int>()
+        rule.setContent {
+            Box(Modifier.size(200.dp)) {
+                NavigationStack {
+                    List(content = {
+                        ForEach(0 until 2) { index ->
+                            NavigationLink(value = "row-$index", label = {
+                                LazyRowCompositionProbe(index, compositions)
+                            }).buttonStyle(PlainButtonStyle.plain)
+                        }
+                    })
+                }.Compose()
+            }
+        }
+        rule.waitForIdle()
+        for (index in 0 until 2) {
+            val count = compositions[index] ?: 0
+            assertTrue("Plain-styled List NavigationLink row $index must settle, got $count", count in 1..4)
+        }
+    }
+
+    /** Re-evaluating an unchanged built-in .buttonStyle(...) must not invalidate descendant readers. */
+    @Test fun builtinButtonStyleDoesNotInvalidateUnchangedChildReader() {
+        val parentTick = mutableStateOf(0)
+        val useBordered = mutableStateOf(false)
+        var childPasses = 0
+        var observedStyle: Any? = null
+        val onRead: (Any?) -> Unit = { style ->
+            childPasses++
+            observedStyle = style
+        }
+        val childContent: @Composable () -> Unit = {
+            ReadButtonStyle(onRead)
+        }
+        rule.setContent {
+            parentTick.value // Subscribe parent to unrelated ticks
+            val style: PrimitiveButtonStyle = if (useBordered.value) BorderedButtonStyle.bordered else PlainButtonStyle.plain
+            val modifier = ButtonStyleModifier(style = style)
+            EnvironmentValues.shared.setValues(modifier.action!!, in_ = childContent)
+        }
+        var initialPasses = 0
+        rule.runOnIdle {
+            assertTrue(observedStyle is PlainButtonStyle)
+            initialPasses = childPasses
+            parentTick.value = 1
+        }
+        rule.runOnIdle {
+            assertEquals("Unchanged built-in ButtonStyle must not recompose child reader", initialPasses, childPasses)
+            parentTick.value = 2
+        }
+        rule.runOnIdle {
+            assertEquals("Unchanged built-in ButtonStyle must stay skipped across ticks", initialPasses, childPasses)
+            useBordered.value = true
+        }
+        rule.runOnIdle {
+            assertTrue("Switching built-in ButtonStyle must update child reader", observedStyle is BorderedButtonStyle)
+            assertTrue(childPasses > initialPasses)
+        }
+    }
+
+    /** Re-evaluating an unchanged built-in .toggleStyle(...) must not invalidate descendant readers. */
+    @Test fun builtinToggleStyleDoesNotInvalidateUnchangedChildReader() {
+        val parentTick = mutableStateOf(0)
+        val useSwitch = mutableStateOf(false)
+        var childPasses = 0
+        var observedStyle: Any? = null
+        val onRead: (Any?) -> Unit = { style ->
+            childPasses++
+            observedStyle = style
+        }
+        val childContent: @Composable () -> Unit = {
+            ReadToggleStyle(onRead)
+        }
+        rule.setContent {
+            parentTick.value
+            val style: ToggleStyle = if (useSwitch.value) SwitchToggleStyle.switch else DefaultToggleStyle.automatic
+            val modifier = ToggleStyleModifier(style = style)
+            EnvironmentValues.shared.setValues(modifier.action!!, in_ = childContent)
+        }
+        var initialPasses = 0
+        rule.runOnIdle {
+            assertTrue(observedStyle is DefaultToggleStyle)
+            initialPasses = childPasses
+            parentTick.value = 1
+        }
+        rule.runOnIdle {
+            assertEquals("Unchanged built-in ToggleStyle must not recompose child reader", initialPasses, childPasses)
+            useSwitch.value = true
+        }
+        rule.runOnIdle {
+            assertTrue("Switching built-in ToggleStyle must update child reader", observedStyle is SwitchToggleStyle)
+            assertTrue(childPasses > initialPasses)
+        }
+    }
+
     private fun assertNestedRowsRetainState(stack: (() -> View) -> View) {
         val reversed = mutableStateOf(false)
         val tokens = mutableMapOf<Pair<Int, Int>, Any>()
@@ -450,4 +589,20 @@ private class ListRowPlacementProbe(val onPlacementForAlignment: () -> Unit): Vi
             }
         }
     }
+}
+
+private class FreshCustomButtonStyle: ButtonStyle {
+    override fun makeBody(configuration: ButtonStyleConfiguration): View = configuration.label
+}
+
+@Composable
+private fun ReadButtonStyle(onRead: (Any?) -> Unit) {
+    val style = EnvironmentValues.shared._buttonStyle?.style
+    SideEffect { onRead(style) }
+}
+
+@Composable
+private fun ReadToggleStyle(onRead: (Any?) -> Unit) {
+    val style = EnvironmentValues.shared._toggleStyle?.style
+    SideEffect { onRead(style) }
 }

@@ -70,7 +70,7 @@ public final class EnvironmentValues {
     /// Retrieve an environment value by its `EnvironmentKey`.
     public func get(key: AnyHashable) -> Any {
         let compositionLocal = valueCompositionLocal(key: key)
-        return compositionLocal.current as! Value
+        return ReadBridgedEnvironmentValue(compositionLocal) as! Value
      }
 
     // SKIP DECLARE: @Composable fun <ObjectType> environmentObject(type: KClass<ObjectType>): ObjectType? where ObjectType: Any
@@ -121,7 +121,7 @@ public final class EnvironmentValues {
         lastSetValues.clear()
 
         // Returning evaluation shares its caller's restart scope. Track which values it
-        // provides so bridged reads can avoid subscribing that scope to its own writes.
+        // provides so reads in the same scope avoid subscribing that scope to its own writes.
         return WithReturningEnvironmentValues(provided, content: content)
     }
 
@@ -281,7 +281,7 @@ final class EnvironmentObjectModifier: ModifierProtocol {
 extension EnvironmentValues {
     @Composable private func builtinValue(key: AnyHashable, defaultValue: () -> Any?) -> Any? {
         let compositionLocal = compositionLocal(key: key, defaultValue: defaultValue)
-        let current = compositionLocal.current
+        let current = ReadBridgedEnvironmentValue(compositionLocal)
         return current == Unit ? nil : current
     }
 

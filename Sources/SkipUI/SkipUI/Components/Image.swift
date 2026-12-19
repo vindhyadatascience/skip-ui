@@ -272,9 +272,7 @@ public struct Image : View, Renderable, Equatable {
                             pathBuilder: {
                                 for symbolPath in symbol.paths {
                                     let pathParser = symbolPath.pathParser
-                                    let bounds = pathParser.toPath().getBounds()
                                     let pathData = pathParser.toNodes()
-                                    //logger.debug("parsed path bounds=\(bounds) nodes=\(pathData)")
                                     addPath(pathData, fill: SolidColor(tintColor), stroke: nil)
                                 }
                             }
@@ -398,7 +396,10 @@ public struct Image : View, Renderable, Equatable {
 
         //logger.info("symbolInfos for name=\(name) against weightPriority=\(weightPriority): \(Array(symbolInfos.keys))")
         if let symbolInfo = weightPriority.compactMap({ symbolInfos[$0] }).first {
-            let (imageVector, sizeRatio) = symbolToImageVector(symbolInfo, tintColor: tintColor, fitToBounds: resizingMode == .stretch)
+            let fitToBounds = resizingMode == .stretch
+            let (imageVector, sizeRatio) = remember(url, name, symbolInfo.size, tintColor, fitToBounds) {
+                symbolToImageVector(symbolInfo, tintColor: tintColor, fitToBounds: fitToBounds)
+            }
             RenderScaledImageVector(image: imageVector, name: name, sizeRatio: sizeRatio, aspectRatio: aspectRatio, contentMode: contentMode, context: context, isSystemSymbol: isSystemSymbol)
         }
     }
